@@ -176,6 +176,27 @@ impl JsValue for MermaidErrorReport {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct MermaidNodeReport {
+    callback: Callback<JsonValue>,
+}
+impl PartialEq for MermaidNodeReport {
+    fn eq(&self, _: &Self) -> bool {
+        false
+    }
+}
+impl JsValue for MermaidNodeReport {
+    fn ts_type(_: &mut TsTypes) -> String {
+        "(event: { index: number; label: string; id: string | null }) => void".into()
+    }
+    fn from_js(value: JsIn<'_>) -> Result<Self, PropError> {
+        report_from_js(value).map(|callback| Self { callback })
+    }
+    fn to_js<'a>(&self, host: &'a dyn JsHost) -> Result<JsOwned<'a>, PropError> {
+        Ok(JsOwned::new(host, host.undefined()))
+    }
+}
+
 /// The host's callbacks for one commit, ready to report either outcome.
 #[derive(Clone, Default)]
 struct Reporter {
@@ -353,6 +374,9 @@ mod test_counters {
 }
 
 fn encode_image_src(diagram: &RenderedDiagram) -> ImageSrc {
+    if diagram.scene.is_some() {
+        return ImageSrc::from("");
+    }
     #[cfg(test)]
     test_counters::record_encode();
     ImageSrc::from(diagram.to_data_uri())
@@ -364,6 +388,7 @@ fn encode_image_src(diagram: &RenderedDiagram) -> ImageSrc {
 /// updates read `natural_size` and props directly without touching `slot` or `image_src`.
 #[derive(Clone, Copy)]
 struct DisplayState {
+    scene: Signal<Option<Arc<crate::native::Scene>>>,
     slot: Signal<DisplaySlot>,
     last_slot: Stored<DisplaySlot>,
     active_svg: Stored<Option<Arc<String>>>,
@@ -398,6 +423,10 @@ impl DisplayState {
             ),
         };
         Self {
+            scene: signal(match initial {
+                ViewContent::Diagram(d) => d.scene.clone(),
+                _ => None,
+            }),
             slot: signal(slot_val.clone()),
             last_slot: stored(slot_val),
             active_svg: stored(active_svg),
@@ -410,8 +439,12 @@ impl DisplayState {
     fn apply(&self, content: &ViewContent) {
         match content {
             ViewContent::Diagram(diagram) => {
+                let switched = self.scene.get_untracked().is_some() != diagram.scene.is_some();
+                if switched || diagram.scene.is_some() {
+                    self.scene.set(diagram.scene.clone());
+                }
                 let changed_src = self.active_svg.with(|held| match held {
-                    Some(current) if same_svg(current, diagram) => None,
+                    Some(current) if !switched && same_svg(current, diagram) => None,
                     _ => {
                         let src = encode_image_src(diagram);
                         *held = Some(diagram.svg_shared());
@@ -446,6 +479,9 @@ impl DisplayState {
     }
 
     fn release_image(&self) {
+        if self.scene.get_untracked().is_some() {
+            self.scene.set(None);
+        }
         let had_image = self.active_svg.with(|held| held.take().is_some());
         if had_image {
             self.image_src.set(ImageSrc::from(""));
@@ -465,6 +501,54 @@ impl DisplayState {
             self.slot.set(next);
         }
     }
+}
+
+fn native_view(
+    scene: Arc<crate::native::Scene>,
+    display: DisplayState,
+    view_props: &MermaidViewProps,
+) -> AnyElement {
+    let natural = display.natural_size.get();
+    let size = display_size(natural.0, natural.1, &display_bounds(view_props)).unwrap_or(natural);
+    let selected = signal(None::<usize>);
+    let hover = signal(None::<usize>);
+    let press = scene.clone();
+    let mouse = scene.clone();
+    let callback = view_props.on_node_press;
+    view()
+        .w(px(size.0))
+        .h(px(size.1))
+        .label(
+            view_props
+                .label
+                .get()
+                .unwrap_or_else(|| "Mermaid diagram".to_string()),
+        )
+        .on_mouse_move(move |event: &MouseEvent| {
+            let hit = mouse.hit(size, event.position);
+            if hover.get_untracked() != hit {
+                hover.set(hit);
+            }
+        })
+        .on_mouse_leave(move |_: &MouseEvent| hover.set(None))
+        .on_press(move |event: &PressEvent| {
+            let hit = press.hit(size, event.position);
+            selected.set(hit);
+            if let Some(index) = hit
+                && let Some(node) = press.node(index)
+                && let Some(report) = callback.get()
+            {
+                report
+                    .callback
+                    .post(serde_json::json!({"index":index,"label":node.label,"id":node.id}));
+            }
+        })
+        .child(
+            canvas(move || scene.paint(size, hover.get().or(selected.get())))
+                .w_full()
+                .h_full(),
+        )
+        .into_element()
 }
 
 fn display_bounds(props: &MermaidViewProps) -> DisplayBounds {
@@ -529,8 +613,15 @@ fn view_options(props: &MermaidViewProps) -> RenderOptions {
     } else {
         requested
     };
-    let opts = RenderOptions::with_theme(theme)
+    let mut opts = RenderOptions::with_theme(theme)
         .transparent(props.transparent.get())
+        .compatibility(
+            props
+                .compatibility
+                .get()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or_default(),
+        )
         .with_overrides(RenderOptionOverrides {
             bg: props.bg.get(),
             fg: props.fg.get(),
@@ -554,6 +645,7 @@ fn view_options(props: &MermaidViewProps) -> RenderOptions {
             border_radius: props.border_radius.get(),
             font_size: props.font_size.get(),
         });
+    opts.native_canvas = props.native_canvas.get();
     if props.bypass_limits.get() {
         // "Render anyway" raises the budget; it never removes it. The offline tier is for batch
         // jobs that own their input, not for a fence a model wrote.
@@ -794,6 +886,12 @@ pub struct MermaidViewProps {
     /// Optional flowchart edge curve (`"basis"`, `"linear"`, `"step"`, `"step-after"`, etc.).
     /// An unknown name falls back to no curve, matching `layout`.
     pub curve: Prop<Option<String>>,
+    /// Mermaid input semantics, v12 or v13 (default).
+    pub compatibility: Prop<Option<String>>,
+    /// Prefer NSH Canvas for supported scenes. Falls back to an image.
+    pub native_canvas: Prop<bool>,
+    /// Reports a press on a native node with its index, label and optional ID.
+    pub on_node_press: Prop<Option<MermaidNodeReport>>,
     /// Optional raw CSS rules injected into the SVG `<style>` block.
     pub custom_css: Prop<Option<String>>,
     /// Optional stroke width override (in px) for edges and shapes.
@@ -1068,6 +1166,9 @@ pub fn MermaidView(props: MermaidViewProps) -> impl IntoElement {
             DisplaySlot::Diagram => {
                 #[cfg(test)]
                 test_counters::record_image_create();
+                if let Some(scene) = display.scene.get() {
+                    return native_view(scene, display, &view_props);
+                }
                 let width_props = view_props.clone();
                 let height_props = view_props.clone();
                 let label_props = view_props.clone();
@@ -1214,11 +1315,10 @@ fn parse_bridge_options(raw_json: &str) -> Result<(RenderOptions, f32), String> 
     }?;
     let node_spacing = f32_opt("nodeSpacing");
     let layer_spacing = f32_opt("layerSpacing");
-    if layout == Some(FlowchartLayout::Shoal)
-        && (curve.is_some() || node_spacing.is_some() || layer_spacing.is_some())
+    if layout == Some(FlowchartLayout::Shoal) && (node_spacing.is_some() || layer_spacing.is_some())
     {
         return Err(
-            "`layout: \"shoal\"` has fixed spacing and no curve support, so `curve`, `nodeSpacing` and `layerSpacing` would be ignored: use `layout: \"dagre\"` or `layout: \"auto\"`"
+            "`layout: \"shoal\"` has fixed spacing, so `nodeSpacing` and `layerSpacing` would be ignored: use `layout: \"dagre\"` or `layout: \"auto\"`"
                 .to_string(),
         );
     }
@@ -1237,6 +1337,13 @@ fn parse_bridge_options(raw_json: &str) -> Result<(RenderOptions, f32), String> 
                 .and_then(JsonValue::as_bool)
                 .unwrap_or(true),
         )
+        .compatibility(match obj.get("compatibility") {
+            None | Some(JsonValue::Null) => Default::default(),
+            Some(v) => v
+                .as_str()
+                .and_then(|s| s.parse().ok())
+                .ok_or("Expected compatibility v12 or v13")?,
+        })
         .with_overrides(RenderOptionOverrides {
             bg: color_str("bg"),
             fg: color_str("fg"),
@@ -1269,7 +1376,7 @@ fn parse_bridge_options(raw_json: &str) -> Result<(RenderOptions, f32), String> 
     Ok((opts, scale))
 }
 
-#[cfg(all(feature = "png", not(target_arch = "wasm32")))]
+#[cfg(not(target_arch = "wasm32"))]
 async fn run_bridge_work(
     work: impl FnOnce() -> Result<String, String> + Send + 'static,
     failed_msg: &'static str,
@@ -1279,7 +1386,7 @@ async fn run_bridge_work(
         .unwrap_or_else(|_| Err(failed_msg.to_owned()))
 }
 
-#[cfg(all(feature = "png", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 async fn run_bridge_work(
     work: impl FnOnce() -> Result<String, String> + Send + 'static,
     _failed_msg: &'static str,
@@ -1347,7 +1454,7 @@ impl MermaidBridge {
     /// Returns the rendered SVG markup for `code` (hitting the shared LRU cache when available).
     ///
     /// Rejects with an error when `options_json` names an unknown `layout` / `curve`, or pairs
-    /// `layout: "shoal"` with `curve` / `nodeSpacing` / `layerSpacing`.
+    /// `layout: "shoal"` with `nodeSpacing` / `layerSpacing`.
     pub async fn get_svg(code: String, options_json: String) -> Result<String, String> {
         let (options, _scale) = parse_bridge_options(&options_json)?;
         render_for_export(code, options)
@@ -1355,10 +1462,37 @@ impl MermaidBridge {
             .map(|diagram| diagram.svg().to_owned())
     }
 
+    /// Returns a binary DrawList as a base64 data URI.
+    pub async fn export_draw_list_base64(
+        code: String,
+        options_json: String,
+    ) -> Result<String, String> {
+        let (opts, _) = parse_bridge_options(&options_json)?;
+        if opts.padding.is_some()
+            || opts.svg_style.custom_css.is_some()
+            || opts.svg_style.stroke_width.is_some()
+            || opts.svg_style.border_radius.is_some()
+        {
+            return Err("MDLB cannot use padding, customCss, strokeWidth or borderRadius".into());
+        }
+        run_bridge_work(
+            move || {
+                let bytes =
+                    crate::render_draw_list_binary(&code, &opts).map_err(|e| e.to_string())?;
+                Ok(format!(
+                    "data:application/octet-stream;base64,{}",
+                    crate::svg::encode_base64(&bytes)
+                ))
+            },
+            "DrawList export failed",
+        )
+        .await
+    }
+
     /// Rasterizes `code` to a Base64-encoded PNG data URI (`data:image/png;base64,...`).
     ///
     /// Rejects with an error when `options_json` names an unknown `layout` / `curve`, or pairs
-    /// `layout: "shoal"` with `curve` / `nodeSpacing` / `layerSpacing`.
+    /// `layout: "shoal"` with `nodeSpacing` / `layerSpacing`.
     pub async fn export_png_base64(code: String, options_json: String) -> Result<String, String> {
         #[cfg(feature = "png")]
         {
@@ -1410,7 +1544,6 @@ mod tests {
         assert!(parse_bridge_options(r#"{"layout":123}"#).is_err());
         assert!(parse_bridge_options(r#"{"curve":true}"#).is_err());
         for conflict in [
-            r#"{"layout":"shoal","curve":"linear"}"#,
             r#"{"layout":"shoal","nodeSpacing":40}"#,
             r#"{"layout":"shoal","layerSpacing":40}"#,
         ] {
