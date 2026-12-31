@@ -1,6 +1,6 @@
 # NSH 集成指南（TSX & Rust）
 
-`nsh-mermaid` 默认启用 `nsh` 与 `fast` feature，提供三层 NSH 原生接入方式：
+`beautiful-merman` 默认启用 `nsh` 与 `fast` feature，提供三层 NSH 原生接入方式：
 
 1. **`<MermaidViewer>`（推荐）**：带工具栏的交互式阅读器，内置图表/源码切换、缩放、全屏 `<Dialog>`、复制源码、按需导出 SVG / PNG，以及基于 `onError.kind` 的错误恢复栏。
 2. **`createMermaidCodeBlockRenderer()`**：把 `nsh/base` 的 `<TextView renderCodeBlock={...} />` 中的 ` ```mermaid ` / ` ```mmd ` 代码块自动交给 `<MermaidViewer>` 或 `<MermaidDiagram>`。
@@ -11,7 +11,7 @@
 在 NSH 应用目录添加依赖：
 
 ```bash
-nsh add github:2fa0/nsh-mermaid@0.10.0
+nsh add github:2fa0/beautiful-merman@0.11.0
 ```
 
 或在 `nsh.json` 中引用本地源码：
@@ -19,7 +19,7 @@ nsh add github:2fa0/nsh-mermaid@0.10.0
 ```json
 {
   "dependencies": {
-    "nsh-mermaid": { "path": "../nsh-mermaid" }
+    "beautiful-merman": { "path": "../beautiful-merman" }
   },
   "capabilities": {
     "clipboard": true
@@ -32,7 +32,7 @@ nsh add github:2fa0/nsh-mermaid@0.10.0
 ## 1. `<MermaidViewer>` 交互式阅读器
 
 ```tsx
-import { MermaidViewer } from "nsh-mermaid/tsx";
+import { MermaidViewer } from "beautiful-merman/tsx";
 
 export function AgentDiagram({ code }: { code: string }) {
   return (
@@ -83,7 +83,7 @@ export function AgentDiagram({ code }: { code: string }) {
 
 ```tsx
 import { TextView } from "nsh/base";
-import { createMermaidCodeBlockRenderer } from "nsh-mermaid/tsx";
+import { createMermaidCodeBlockRenderer } from "beautiful-merman/tsx";
 
 export function AssistantMessage({
   markdown,
@@ -131,7 +131,7 @@ export function AssistantMessage({
 不想要工具栏时直接使用 `<MermaidDiagram>`（默认 `theme="auto"`，自动跟踪 `colorScheme()` 在 `tokyo-night-light` 与 `tokyo-night` 间切换，默认 `transparent={true}`）：
 
 ```tsx
-import { MermaidDiagram } from "nsh-mermaid/tsx";
+import { MermaidDiagram } from "beautiful-merman/tsx";
 
 export function StreamingDiagram({
   code,
@@ -178,7 +178,7 @@ import {
   exportMermaidPngBase64,
   exportMermaidSvg,
   getMermaidCapabilities,
-} from "nsh-mermaid/tsx";
+} from "beautiful-merman/tsx";
 
 const caps = getMermaidCapabilities(); // { png: boolean }
 const svg = await exportMermaidSvg(code, { theme: "tokyo-night", transparent: true });
@@ -197,7 +197,7 @@ if (caps.png) {
 
 ```rust
 use nsh_core::prelude::*;
-use nsh_mermaid::mermaid_view;
+use beautiful_merman::mermaid_view;
 
 fn diagram_card() -> impl IntoElement {
     view().p_4().child(
@@ -238,4 +238,4 @@ fn diagram_card() -> impl IntoElement {
 
 画布模式会保留 SVG，并从同一份解析结果生成 MDLB，在后台解码后由 NSH Painter 绘制。自研 XY 图、显式设置的 `padding`、SVG 样式覆盖、复杂组变换、富文本或暂不支持的图元会回退到 SVG 图片，回退时没有节点事件。画布与 SVG 的字体度量和留白可能不同。
 
-`exportMermaidDrawListBase64(code, { compatibility: "v12" })` 从 `nsh-mermaid/tsx` 导入，返回二进制绘制指令的数据 URI。单独导出不需要先生成 SVG。`png` 特性为 PNG 和轮廓导出启用 fonttide，通过平台接口补充常见文字的本地回退字体。平台不提供可读路径时仍使用原有字体库，可用显式字体文件补足。
+`exportMermaidDrawListBase64(code, { compatibility: "v12" })` 从 `beautiful-merman/tsx` 导入，返回二进制绘制指令的数据 URI。单独导出不需要先生成 SVG。`png` 特性为 PNG 和轮廓导出启用 fonttide，通过平台接口补充常见文字的本地回退字体。平台不提供可读路径时仍使用原有字体库，可用显式字体文件补足。

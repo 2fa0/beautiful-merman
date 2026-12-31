@@ -2,6 +2,19 @@
 
 语义化版本。`0.4.0` 是破坏性升级：`MermaidViewProps` 从 23 个字段扩到 31 个，`ViewState::content` 改为接收 `&Commit`。`0.5.0` 同样是破坏性升级：`ViewContent::Diagram` 与 `ViewState` 改为持有 `Arc<RenderedDiagram>`。`0.6.0` 是破坏性升级：`RenderError` 细分超限/超时/取消变体，`MermaidViewProps` 从 33 个字段扩到 34 个。`0.7.0` 是破坏性升级：`RenderError` 与 `RenderLimits` 标为 `#[non_exhaustive]`。`0.8.0` 是破坏性升级：`RenderedDiagram` 字段改为只读访问器并按需生成 Data URI，`AsciiRenderOptions` 新增 `limits` 字段。`0.9.0` 是破坏性升级：`RenderOptions` 与 `RenderOptionOverrides` 新增 `layout` / `curve` 字段并标为 `#[non_exhaustive]`，`MermaidViewProps` 从 34 个字段扩到 36 个，NSH 依赖升到 `0.11`（`nsh` 要求 `>=0.11`）。`0.10.0` 是破坏性升级：Merman 升到 `0.14.0`（默认移除 ELK 与 `rough-svg`），NSH 升到 `0.12`（`nsh` 要求 `>=0.12`），`MermaidViewProps` 从 36 个字段扩到 39 个，`AsciiRenderOptions` 新增 `compatibility` 字段。
 
+## 0.11.0 — 2026-12-31
+
+### 更名与迁移（`nsh-mermaid` → `beautiful-merman`）
+
+项目已支持 NSH 和 MyGo，因此去掉名称中的框架前缀，统一以 `beautiful-merman` 发布。历史标签 `0.10.0` 及更早版本保持不变。
+
+- **GitHub 与 Pages**：`2fa0/nsh-mermaid` → `2fa0/beautiful-merman`，Pages 路径 `/nsh-mermaid/` → `/beautiful-merman/`。
+- **Cargo 包与导入**：`nsh-mermaid` / `nsh_mermaid` → `beautiful-merman` / `beautiful_merman`。下游可先使用 Cargo 别名 `nsh-mermaid = { package = "beautiful-merman", git = "https://github.com/2fa0/beautiful-merman", tag = "0.11.0", default-features = false, features = ["fast"] }` 保留现有 `use nsh_mermaid::...` 导入。
+- **CLI 与 Worker**：`nsh-mermaid-cli` → `bmerman`（Release 归档前缀同步改为 `bmerman-*`）；`nsh-mermaid-worker` → `beautiful-merman-worker`；轻量构建目标 `nsh-mermaid-worker-embedded` → `beautiful-merman-worker-embedded`；轻量库 `nsh_mermaid_embedded` → `beautiful_merman_embedded`。
+- **NSH**：模块与导出键 `nsh-mermaid` / `nsh-mermaid/tsx` → `beautiful-merman` / `beautiful-merman/tsx`，`nsh add github:2fa0/beautiful-merman@0.11.0`。
+- **Go SDK 与 MyGo**：模块前缀 `github.com/2fa0/nsh-mermaid` → `github.com/2fa0/beautiful-merman`（`sdk/go/v0.2.0`、`adapters/mygo/v0.2.0`）。环境变量主名改为 `BEAUTIFUL_MERMAN_WORKER`；自动查找按 `Config.Path` → `BEAUTIFUL_MERMAN_WORKER` → `NSH_MERMAID_WORKER` → 应用目录 → `PATH` 的顺序执行，同目录优先 `beautiful-merman-worker`、`bmerman`，再回退旧文件名 `nsh-mermaid-worker`、`nsh-mermaid-cli`。
+- **保持不变**：Rust 公开类型、Go 包名 `mermaid` 与 `mermaidmygo`、NSH 组件名、`nsh` feature、Worker 协议 v1、请求字段与错误码、示例应用 ID（`dev.nsh.mermaid.demo`）。
+
 ## 0.10.0 — 2026-12-31
 
 ### 破坏性变更与迁移

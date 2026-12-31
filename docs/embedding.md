@@ -6,18 +6,18 @@
 
 | 文件 | 适用场景 |
 | --- | --- |
-| `nsh-mermaid-worker` | 常驻渲染。支持原生 SVG 和 MDLB，进程异常退出后由宿主重新启动 |
-| `nsh-mermaid-cli` | 同一协议。启用 `png` 后可将文字转成路径，适合查看端缺少字体的场景 |
+| `beautiful-merman-worker` | 常驻渲染。支持原生 SVG 和 MDLB，进程异常退出后由宿主重新启动 |
+| `bmerman` | 同一协议。启用 `png` 后可将文字转成路径，适合查看端缺少字体的场景 |
 
 从源码构建轻量版需要在仓库根目录运行以下命令。
 
 ```sh
-cargo build --locked --profile embedded -p nsh-mermaid-worker
-export NSH_MERMAID_WORKER="$PWD/target/embedded/nsh-mermaid-worker-embedded"
-"$NSH_MERMAID_WORKER" --capabilities
+cargo build --locked --profile embedded -p beautiful-merman-worker
+export BEAUTIFUL_MERMAN_WORKER="$PWD/target/embedded/beautiful-merman-worker-embedded"
+"$BEAUTIFUL_MERMAN_WORKER" --capabilities
 ```
 
-单独构建 `nsh-mermaid-worker` 可保留 Merman 默认支持的全部图表类型，同时省去终端渲染依赖。发布包沿用 `nsh-mermaid-worker` 文件名。根包的 `worker` feature 仍可用，它与 Rust 库和 CLI 共享 ASCII 支持。
+单独构建 `beautiful-merman-worker` 可保留 Merman 默认支持的全部图表类型，同时省去终端渲染依赖。发布包沿用 `beautiful-merman-worker` 文件名。根包的 `worker` feature 仍可用，它与 Rust 库和 CLI 共享 ASCII 支持。
 
 指定 `--target` 时，产物在 `target/<目标三元组>/embedded/`。旧的 `--profile xylring` 继续可用。两个紧凑配置都采用 `panic=abort`，渲染器 panic 会结束进程。
 
@@ -25,11 +25,11 @@ export NSH_MERMAID_WORKER="$PWD/target/embedded/nsh-mermaid-worker-embedded"
 
 ## 接入本地 Go 项目
 
-在与 nsh-mermaid 同级的应用目录执行以下命令。仅使用 SDK 时跳过第二条。
+在与 beautiful-merman 同级的应用目录执行以下命令。仅使用 SDK 时跳过第二条。
 
 ```sh
-go mod edit -replace=github.com/2fa0/nsh-mermaid/sdk/go=../nsh-mermaid/sdk/go
-go mod edit -replace=github.com/2fa0/nsh-mermaid/adapters/mygo=../nsh-mermaid/adapters/mygo
+go mod edit -replace=github.com/2fa0/beautiful-merman/sdk/go=../beautiful-merman/sdk/go
+go mod edit -replace=github.com/2fa0/beautiful-merman/adapters/mygo=../beautiful-merman/adapters/mygo
 ```
 
 添加导入后执行 `go mod tidy`。SDK 使用 Go 1.22 或更新版本，MyGo 适配包按 MyGo v1.0.0-beta.17 使用 Go 1.27.3 或更新版本。应用需要同时指定两个本地路径，因为 Go 不继承依赖模块的 replace 指令。
@@ -37,7 +37,7 @@ go mod edit -replace=github.com/2fa0/nsh-mermaid/adapters/mygo=../nsh-mermaid/ad
 ```go
 import (
     "context"
-    mermaid "github.com/2fa0/nsh-mermaid/sdk/go"
+    mermaid "github.com/2fa0/beautiful-merman/sdk/go"
 )
 
 func render(ctx context.Context, client *mermaid.Client, code string) (mermaid.Result, error) {
@@ -49,14 +49,14 @@ func render(ctx context.Context, client *mermaid.Client, code string) (mermaid.R
 
 结果包含 `SVG []byte`、`Width` 和 `Height`。用 `errors.As` 提取 `*mermaid.RenderError` 的错误码、行和列。缺少位置信息时行列为 0。
 
-SDK 依次检查 `Config.Path`、`NSH_MERMAID_WORKER`、应用同目录、macOS 的 `Contents/Resources` 和 `Contents/Helpers`、系统 PATH。显式指定的路径无效时直接返回错误。自动查找时也接受旧文件名 `nsh-mermaid-cli`。Windows 自动识别 .exe。
+SDK 依次检查 `Config.Path`、`BEAUTIFUL_MERMAN_WORKER`、`NSH_MERMAID_WORKER`、应用同目录、macOS 的 `Contents/Resources` 和 `Contents/Helpers`、系统 PATH。显式指定的路径无效时直接返回错误。同一目录下按 `beautiful-merman-worker`、`bmerman`、`nsh-mermaid-worker`、`nsh-mermaid-cli` 的顺序查找。Windows 自动识别 `.exe`。
 
 ## 在 MyGo 注册代码块
 
 ```go
 import (
-    mermaid "github.com/2fa0/nsh-mermaid/sdk/go"
-    mermaidmygo "github.com/2fa0/nsh-mermaid/adapters/mygo"
+    mermaid "github.com/2fa0/beautiful-merman/sdk/go"
+    mermaidmygo "github.com/2fa0/beautiful-merman/adapters/mygo"
     "github.com/egoist/mygo/ui/markdown"
 )
 

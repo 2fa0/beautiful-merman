@@ -1,13 +1,13 @@
 # 独立 CLI 与 JSON / NDJSON Worker 指南
 
-`nsh-mermaid-cli` 是零 NSH 依赖、零浏览器的独立可执行文件，适合在终端预览图表、CI 批量导出 SVG / PNG，或让 Go、Python、Node.js、Swift 等语言通过 stdin / stdout 调用。
+`bmerman` 是零 NSH 依赖、零浏览器的独立可执行文件，适合在终端预览图表、CI 批量导出 SVG / PNG，或让 Go、Python、Node.js、Swift 等语言通过 stdin / stdout 调用。
 
 ## MDLB
 
 当前源码支持 Merman DrawListBin v1。以下命令将二进制绘制指令保存到文件。
 
 ```sh
-nsh-mermaid-cli render examples/sample.mmd --layout shoal --curve basis --compatibility v13 -o sample.mdlb
+bmerman render examples/sample.mmd --layout shoal --curve basis --compatibility v13 -o sample.mdlb
 ```
 
 `--format mdlb` 和 `--format draw-list-bin` 等价。默认输入语义为 `v13`，`--compatibility v12` 可选择旧版语义。兼容模式与 SVG 输出配置各自独立。Shoal 支持曲线，自定义间距仍需 Dagre。
@@ -24,75 +24,75 @@ Worker 每行接收一条请求，例子如下。
 
 ## 下载预编译二进制
 
-从 [GitHub Releases](https://github.com/2fa0/nsh-mermaid/releases) 下载对应平台压缩包（内置 `png` 支持、示例 `sample.mmd`、`USAGE.txt` 与文档）：
+从 [GitHub Releases](https://github.com/2fa0/beautiful-merman/releases) 下载对应平台压缩包（内置 `png` 支持、示例 `sample.mmd`、`USAGE.txt` 与文档）：
 
 | 系统 | 架构 | 压缩包 |
 | --- | --- | --- |
-| macOS | Apple Silicon | `nsh-mermaid-cli-aarch64-apple-darwin.tar.gz` |
-| macOS | Intel | `nsh-mermaid-cli-x86_64-apple-darwin.tar.gz` |
-| Linux | x86_64 | `nsh-mermaid-cli-x86_64-unknown-linux-gnu.tar.gz` |
-| Linux | arm64 | `nsh-mermaid-cli-aarch64-unknown-linux-gnu.tar.gz` |
-| Windows | x86_64 | `nsh-mermaid-cli-x86_64-pc-windows-msvc.zip` |
+| macOS | Apple Silicon | `bmerman-aarch64-apple-darwin.tar.gz` |
+| macOS | Intel | `bmerman-x86_64-apple-darwin.tar.gz` |
+| Linux | x86_64 | `bmerman-x86_64-unknown-linux-gnu.tar.gz` |
+| Linux | arm64 | `bmerman-aarch64-unknown-linux-gnu.tar.gz` |
+| Windows | x86_64 | `bmerman-x86_64-pc-windows-msvc.zip` |
 
 ```bash
 # macOS / Linux
-tar -xzf nsh-mermaid-cli-aarch64-apple-darwin.tar.gz
-cd nsh-mermaid-cli-aarch64-apple-darwin
-./nsh-mermaid-cli --help
-./nsh-mermaid-cli render sample.mmd -o sample.svg
-./nsh-mermaid-cli render sample.mmd -o sample.png --scale 2
+tar -xzf bmerman-aarch64-apple-darwin.tar.gz
+cd bmerman-aarch64-apple-darwin
+./bmerman --help
+./bmerman render sample.mmd -o sample.svg
+./bmerman render sample.mmd -o sample.png --scale 2
 ```
 
 ```powershell
 # Windows (PowerShell)
-Expand-Archive nsh-mermaid-cli-x86_64-pc-windows-msvc.zip
-cd nsh-mermaid-cli-x86_64-pc-windows-msvc
-.\nsh-mermaid-cli.exe --help
-.\nsh-mermaid-cli.exe render sample.mmd -o sample.svg
+Expand-Archive bmerman-x86_64-pc-windows-msvc.zip
+cd bmerman-x86_64-pc-windows-msvc
+.\bmerman.exe --help
+.\bmerman.exe render sample.mmd -o sample.svg
 ```
 
 ## 从源码构建
 
 ```bash
 # 仅 SVG / 终端 / JSON
-cargo build --release --no-default-features --features "fast,cli" --bin nsh-mermaid-cli
+cargo build --release --no-default-features --features "fast,cli" --bin bmerman
 
 # 包含 PNG 导出（render -o *.png）
-cargo build --release --no-default-features --features "fast,cli,png" --bin nsh-mermaid-cli
+cargo build --release --no-default-features --features "fast,cli,png" --bin bmerman
 ```
 
 ## 文件与管道模式（`render`）
 
 ```bash
-nsh-mermaid-cli --help
-nsh-mermaid-cli render --help
+bmerman --help
+bmerman render --help
 
 # SVG / PNG 输出（根据扩展名自动推断格式）
-nsh-mermaid-cli render diagram.mmd -o diagram.svg
-nsh-mermaid-cli render diagram.mmd -o dark.png --theme tokyo-night --transparent --scale 2
-nsh-mermaid-cli render diagram.mmd -o cjk.png --font-file /path/NotoSansCJKsc-Regular.otf
+bmerman render diagram.mmd -o diagram.svg
+bmerman render diagram.mmd -o dark.png --theme tokyo-night --transparent --scale 2
+bmerman render diagram.mmd -o cjk.png --font-file /path/NotoSansCJKsc-Regular.otf
 
 # 管道：stdin 进、stdout 出
-nsh-mermaid-cli render - --format svg < diagram.mmd > out.svg
+bmerman render - --format svg < diagram.mmd > out.svg
 
 # 终端渲染（重定向时默认无 ANSI；--color auto 按终端能力自动选择）
-nsh-mermaid-cli render diagram.mmd --format unicode
-nsh-mermaid-cli render diagram.mmd --format unicode --color auto
+bmerman render diagram.mmd --format unicode
+bmerman render diagram.mmd --format unicode --color auto
 
 # 双色 Mono、VS Code / Shiki 主题、Web CSS 变量换肤与 XY Chart 悬停气泡
-nsh-mermaid-cli render chart.mmd --format svg --bg '#0a1628' --fg '#60a5fa'
-nsh-mermaid-cli render chart.mmd --format svg --shiki-theme ./tokyo-night.json
-nsh-mermaid-cli render chart.mmd --format svg --theme tokyo-night --css-vars
-nsh-mermaid-cli render chart.mmd --format svg --interactive
+bmerman render chart.mmd --format svg --bg '#0a1628' --fg '#60a5fa'
+bmerman render chart.mmd --format svg --shiki-theme ./tokyo-night.json
+bmerman render chart.mmd --format svg --theme tokyo-night --css-vars
+bmerman render chart.mmd --format svg --interactive
 
 # 流程图布局、连线曲线与排版样式覆盖（SVG / PNG）
-nsh-mermaid-cli render flow.mmd -o flow.svg --layout dagre --curve monotone-x --node-spacing 56 --layer-spacing 64
-nsh-mermaid-cli render flow.mmd -o flow.png --scale 2 --padding 24 --font 'Inter' --font-size 14 --stroke-width 1.5 --border-radius 8
+bmerman render flow.mmd -o flow.svg --layout dagre --curve monotone-x --node-spacing 56 --layer-spacing 64
+bmerman render flow.mmd -o flow.png --scale 2 --padding 24 --font 'Inter' --font-size 14 --stroke-width 1.5 --border-radius 8
 ```
 
 ### 选择渲染预算
 
-文件模式使用 `nsh-mermaid-cli render diagram.mmd --format svg --budget confirmed`。单次 JSON 和 Worker 在请求中传入 `"budget": "confirmed"`。省略时使用 `default`，未知档位会报错。
+文件模式使用 `bmerman render diagram.mmd --format svg --budget confirmed`。单次 JSON 和 Worker 在请求中传入 `"budget": "confirmed"`。省略时使用 `default`，未知档位会报错。
 
 | 档位 | 去除首尾空白后的源码 | SVG 大小 | SVG 节点数 | SVG 画布面积 | 流程图边数 |
 | --- | --- | --- | --- | --- | --- |
@@ -121,7 +121,7 @@ nsh-mermaid-cli render flow.mmd -o flow.png --scale 2 --padding 24 --font 'Inter
 ### 文本转轮廓（仅 SVG）
 
 ```bash
-nsh-mermaid-cli render diagram.mmd -o diagram.svg --outline-text
+bmerman render diagram.mmd -o diagram.svg --outline-text
 ```
 
 JSON 单次与 Worker 请求使用 `"outlineText": true`。开启后，SVG 里的每个 `<text>` 都会换成按**渲染机**字体生成的字形轮廓（`<path>`），查看端不再需要自己解析字体：iOS 18 起把中文字体移出了光栅器扫描的目录，`<text>` 里的中文在设备上会整段消失，转成轮廓后则与设备无关。
@@ -151,13 +151,13 @@ JSON 单次与 Worker 请求使用 `"outlineText": true`。开启后，SVG 里�
 
 ```bash
 echo '{"code":"flowchart LR\nA-->B","theme":"tokyo-night","transparent":true}' \
-  | nsh-mermaid-cli
+  | bmerman
 ```
 
 常驻 Worker 模式（逐行收发 NDJSON，内置 panic 隔离与进程内共享 LRU 缓存）：
 
 ```bash
-nsh-mermaid-cli --worker
+bmerman --worker
 ```
 
 Worker 对每个渲染请求返回一条响应。取消控制帧没有单独的响应。空白行和数组返回 `invalid_json`。显式传入的 `"id": null` 会原样返回，未传 `id` 时响应省略该字段。

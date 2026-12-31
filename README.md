@@ -1,15 +1,15 @@
 <div align="center">
 
-# nsh-mermaid
+# beautiful-merman · Native Mermaid rendering in Rust
 
-**Browserless, pure-Rust Mermaid rendering to `resvg`-safe SVG, PNG, or terminal ASCII — zero WebView, zero Node.js**
+**Render Mermaid diagrams to SVG, PNG, or terminal text in Rust — no browser or Node.js required.**
 
-Built for [Native Shell (NSH)](https://nsh.dev/) and AI agent chat UIs, and usable standalone as a headless Rust crate or persistent JSON worker / CLI.<br/>
+Use it directly as a Rust library or CLI, as native components in [Native Shell (NSH)](https://nsh.dev/), or to render fenced Mermaid blocks in MyGo Markdown views.<br/>
 Powered by [Merman](https://github.com/Latias94/merman) (`0.14.0`) with a [`beautiful-mermaid`](https://github.com/lukilabs/beautiful-mermaid)–inspired two-color theming engine.
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/2fa0/nsh-mermaid?label=release)](https://github.com/2fa0/nsh-mermaid/releases)
-[![Release Workflow](https://github.com/2fa0/nsh-mermaid/actions/workflows/release.yml/badge.svg)](https://github.com/2fa0/nsh-mermaid/actions/workflows/release.yml)
+[![Release](https://img.shields.io/github/v/release/2fa0/beautiful-merman?label=release)](https://github.com/2fa0/beautiful-merman/releases)
+[![Release Workflow](https://github.com/2fa0/beautiful-merman/actions/workflows/release.yml/badge.svg)](https://github.com/2fa0/beautiful-merman/actions/workflows/release.yml)
 
 [简体中文](README.zh-CN.md) · **English**
 
@@ -17,13 +17,13 @@ Powered by [Merman](https://github.com/Latias94/merman) (`0.14.0`) with a [`beau
 
 <br/>
 
-![nsh-mermaid light, dark, and terminal ASCII preview](assets/preview.png)
+![beautiful-merman light, dark, and terminal ASCII preview](assets/preview.png)
 
 </div>
 
 ---
 
-> Released in `0.10.0`: NSH 0.12, [native Canvas and node events](docs/nsh.md#native-canvas), [MDLB export](docs/cli.md#mdlb), Mermaid 12/13 input selection, Shoal curves, and standalone embedded worker packaging.
+> Released in `0.11.0`: renamed from `nsh-mermaid` to `beautiful-merman`, CLI renamed to `bmerman`, Go SDK & MyGo modules at `v0.2.0` under `github.com/2fa0/beautiful-merman`. See [CHANGELOG.md](CHANGELOG.md) for migration notes.
 
 ## Pick Your Entry Point
 
@@ -31,9 +31,10 @@ Requires **Rust 1.97+**. `rust-version` is a package-level declaration that Carg
 
 | Use case | Install | Guide |
 | --- | --- | --- |
-| **NSH app / AI chat UI** (`<MermaidViewer>`, `<TextView>`, streaming, SVG/PNG export) | `nsh add github:2fa0/nsh-mermaid@0.10.0` | [NSH Integration Guide](docs/nsh.md) |
-| **Headless Rust crate** (SVG, Data URI, PNG, terminal Unicode/ASCII) | `nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", default-features = false, features = ["fast"] }` | [Rust Quick Start](docs/quickstart-rust.md) |
-| **Standalone CLI / worker** (terminal preview, CI export, Go / Python / Node.js) | Download [GitHub Releases](https://github.com/2fa0/nsh-mermaid/releases) or `--features "fast,cli,png"` | [CLI & Worker Guide](docs/cli.md) |
+| **Rust library** (SVG, Data URI, PNG, terminal Unicode/ASCII) | `beautiful-merman = { git = "https://github.com/2fa0/beautiful-merman", tag = "0.11.0", default-features = false, features = ["fast"] }` | [Rust Quick Start](docs/quickstart-rust.md) |
+| **CLI** (export SVG/PNG or terminal preview from scripts) | Download [GitHub Releases](https://github.com/2fa0/beautiful-merman/releases) or `--features "fast,cli,png"` | [CLI & Worker Guide](docs/cli.md) |
+| **NSH app / AI chat UI** (`<MermaidViewer>`, `<TextView>`, streaming, SVG/PNG export) | `nsh add github:2fa0/beautiful-merman@0.11.0` | [NSH Integration Guide](docs/nsh.md) |
+| **MyGo / Go desktop apps** (Go SDK, lightweight Worker, Markdown adapter) | `github.com/2fa0/beautiful-merman/sdk/go@v0.2.0` and `adapters/mygo@v0.2.0` | [Go & MyGo Guide](docs/embedding.md) |
 
 - **Text as outlines on demand**: `to_outlined_svg()` / `--outline-text` / `"outlineText": true` turn every `<text>` into glyph paths taken from the rendering host's fonts, so a viewer that ships no CJK face (iOS 18+ moved its Chinese font out of the directories a rasterizer scans) still draws the labels; a character no installed font covers is reported instead of silently dropped.
 - **`resvg`-safe by default**: Uses `SvgPipeline::resvg_safe()` (no `<foreignObject>`), pure-Rust sRGB color mixing, automatic `viewBox` padding, and transparent canvas support.
@@ -46,7 +47,7 @@ Requires **Rust 1.97+**. `rust-version` is a package-level declaration that Carg
 
 ## Gallery
 
-Every image below is rendered directly by `nsh-mermaid` in pure Rust. Coverage, samples, and visual check records live in the [compatibility matrix](docs/compatibility.md).
+Every image below is rendered directly by `beautiful-merman` in pure Rust. Coverage, samples, and visual check records live in the [compatibility matrix](docs/compatibility.md).
 
 | | |
 | :---: | :---: |
@@ -68,7 +69,7 @@ Drop interactive diagrams (zoom, fullscreen, source view, copy, and on-demand SV
 
 ```tsx
 import { TextView } from "nsh/base";
-import { MermaidViewer, createMermaidCodeBlockRenderer } from "nsh-mermaid/tsx";
+import { MermaidViewer, createMermaidCodeBlockRenderer } from "beautiful-merman/tsx";
 
 // Option A: render ```mermaid blocks inside nsh/base <TextView />
 export function MarkdownMessage({ markdown, id }: { markdown: string; id: string }) {
@@ -88,11 +89,11 @@ export function DiagramCard({ code }: { code: string }) {
 
 ```toml
 [dependencies]
-nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", default-features = false, features = ["fast"] }
+beautiful-merman = { git = "https://github.com/2fa0/beautiful-merman", tag = "0.11.0", default-features = false, features = ["fast"] }
 ```
 
 ```rust
-use nsh_mermaid::{RenderOptions, render_mermaid};
+use beautiful_merman::{RenderOptions, render_mermaid};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let diagram = render_mermaid(
@@ -114,12 +115,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ```bash
 # Export SVG, PNG, or terminal preview
-nsh-mermaid-cli render diagram.mmd -o diagram.svg
-nsh-mermaid-cli render diagram.mmd -o diagram.png --scale 2 --theme tokyo-night
-nsh-mermaid-cli render diagram.mmd --format unicode
+bmerman render diagram.mmd -o diagram.svg
+bmerman render diagram.mmd -o diagram.png --scale 2 --theme tokyo-night
+bmerman render diagram.mmd --format unicode
 
 # Persistent NDJSON worker (panic-isolated with in-process LRU cache)
-nsh-mermaid-cli --worker
+bmerman --worker
 ```
 
 > Platform archives, CLI flags, exit codes, and the `strict` JSON protocol: [docs/cli.md](docs/cli.md).
@@ -144,7 +145,7 @@ Also supports **Mono Mode** (derive a full palette from just `bg` + `fg`) and di
 | Layer | Responsibility |
 | --- | --- |
 | **Merman** | Mermaid grammar, layout, base SVG, and terminal ASCII core |
-| **`nsh-mermaid`** | Source preprocessing & entity decoding, theming & categorical recoloring, `resvg`-safe post-processing, native XY charts, cache & `RenderScheduler`, NSH components & bridge, PNG export, CLI |
+| **`beautiful-merman`** | Source preprocessing & entity decoding, theming & categorical recoloring, `resvg`-safe post-processing, native XY charts, cache & `RenderScheduler`, NSH components & bridge, PNG export, CLI, Worker |
 | **Your host** | When to render, where to display, and where exports go |
 
 ---
@@ -164,7 +165,7 @@ Also supports **Mono Mode** (derive a full palette from just `bg` + `fg`) and di
 | --- | :---: | --- |
 | `nsh` | Yes | NSH native components (`MermaidView` / `mermaid_view()`) and `MermaidBridge` |
 | `fast` | Yes | Merman compact SVG fast path with automatic Mermaid v12 fallback |
-| `cli` | No | Standalone zero-NSH `nsh-mermaid-cli` binary |
+| `cli` | No | Standalone zero-NSH `bmerman` binary |
 | `png` | No | PNG rasterization via `resvg` (`to_png`, CLI `-o *.png`, `MermaidBridge`) and text outlining (`to_outlined_svg`, CLI `--outline-text`) |
 
 ### Development & Testing

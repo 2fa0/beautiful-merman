@@ -6,7 +6,7 @@ Every row below points at a runnable sample in `tests/compatibility_test.rs`; ch
 
 ## English summary
 
-`nsh-mermaid` renders Mermaid through [Merman](https://github.com/Latias94/merman) and emits SVG that resvg and native `<Image>` elements rasterize directly. Support is recorded in three layers:
+`beautiful-merman` renders Mermaid through [Merman](https://github.com/Latias94/merman) and emits SVG that resvg and native `<Image>` elements rasterize directly. Support is recorded in three layers:
 
 | Layer | Meaning | Guaranteed by |
 | --- | --- | --- |
@@ -91,19 +91,19 @@ NSH 应用（需要原生组件和 `theme="auto"` 跟随深浅色）：
 
 ```toml
 [dependencies]
-nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0" }
+beautiful-merman = { git = "https://github.com/2fa0/beautiful-merman", tag = "0.11.0" }
 ```
 
 纯 Rust 无头调用（不需要 NSH 运行时；要 PNG 再加 `png`）：
 
 ```toml
 [dependencies]
-nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", default-features = false, features = ["fast", "png"] }
+beautiful-merman = { git = "https://github.com/2fa0/beautiful-merman", tag = "0.11.0", default-features = false, features = ["fast", "png"] }
 ```
 
-两段分开写是有意的：同一份 `[dependencies]` 里放两行 `nsh-mermaid` 会重复键，复制过来直接编译失败。
+两段分开写是有意的：同一份 `[dependencies]` 里放两行 `beautiful-merman` 会重复键，复制过来直接编译失败。
 
-`nsh-mermaid` 目前只以 Git tag 发布，尚未上传 crates.io；因此依赖一律用 `git` + `tag` 写法。
+`beautiful-merman` 目前只以 Git tag 发布，尚未上传 crates.io；因此依赖一律用 `git` + `tag` 写法。
 
 0.4.0 把 `MermaidViewProps` 从 23 个字段扩到 31 个，新增 `fit` / `max_width` / `max_height` / `streaming` / `stream_id` / `stream_version` / `debounce_ms` / `show_stream_stats`。用 `mermaid_view()` builder 的调用方不用改；逐字段写结构体字面量的调用方需要补上 `..Default::default()`。
 
@@ -147,9 +147,14 @@ nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", def
 - 发布用轻量 Worker 拆为独立 workspace 成员 `nsh-mermaid-worker`，保留 Merman 全部默认图表类型并移除 `merman-ascii` 依赖；根包与 CLI 的终端渲染接口保持不变。
 - 新增 MDLB 导出、原生 Canvas 回放、Mermaid 12/13 输入语义选择、文本转轮廓（`to_outlined_svg` / `--outline-text` / `"outlineText"`）与 Shoal 12 种曲线；PNG 与文字轮廓导出使用 `fonttide` 查询本机字体。
 
+### 0.11.0
+
+- 由 `nsh-mermaid` 更名为 `beautiful-merman`（Rust 导入改为 `beautiful_merman`），CLI 更名为 `bmerman`，轻量 Worker 更名为 `beautiful-merman-worker`，NSH 模块与导出键改为 `beautiful-merman` / `beautiful-merman/tsx`，Go 模块路径迁移到 `github.com/2fa0/beautiful-merman`（`sdk/go/v0.2.0` 与 `adapters/mygo/v0.2.0`）。
+- 保留全部公开 Rust 类型、Go 包名 `mermaid` 与 `mermaidmygo`、NSH 组件名、Worker 协议 v1 和历史标签。Go SDK 同时兼容新环境变量 `BEAUTIFUL_MERMAN_WORKER` 与旧环境变量 `NSH_MERMAID_WORKER` 以及新旧可执行文件名。
+
 ### 关于 1.0 前的 API 稳定性
 
-`nsh-mermaid` 目前只以 Git tag 发布，尚未上传 crates.io，所以不存在 Cargo 版本约束的自动升级问题：升级就是把 `tag` 从 `0.9.0` 改成 `0.10.0`，再按上面的说明调整 `MermaidViewProps` / `AsciiRenderOptions` 的构造方式。
+`beautiful-merman` 目前只以 Git tag 发布，尚未上传 crates.io，所以不存在 Cargo 版本约束的自动升级问题：升级就是把依赖仓库与 `tag` 更新到 `2fa0/beautiful-merman` 的 `0.11.0`（Rust 可用 `nsh-mermaid = { package = "beautiful-merman", ... }` 暂留旧导入名）。
 
 ## 发现差异怎么办
 

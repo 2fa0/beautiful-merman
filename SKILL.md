@@ -1,34 +1,34 @@
 ---
-name: nsh-mermaid
-description: 接入、升级或排查 nsh-mermaid。适用于 NSH 原生界面与流式 Markdown、无头 Rust、CLI 导出、Go/MyGo 或跨语言 NDJSON Worker，以及 SVG、PNG、终端字符画和 MDLB 绘制问题。仅编写 Mermaid 图表语法时无需此技能。
+name: beautiful-merman
+description: 接入、升级或排查 beautiful-merman（原 nsh-mermaid）。适用于 NSH 原生界面与流式 Markdown、无头 Rust、CLI（bmerman）导出、Go/MyGo 或跨语言 NDJSON Worker，以及 SVG、PNG、终端字符画和 MDLB 绘制问题。仅编写 Mermaid 图表语法时无需此技能。
 ---
 
-# nsh-mermaid 接入与排查
+# beautiful-merman 接入与排查
 
 ## 先核对版本和宿主
 
 先看宿主的依赖声明、锁文件或实际二进制。保留已有依赖来源和版本选择，按需打开下表中的文档。
 
-- **Git 标签 `0.10.0`（当前工作区）** 使用 NSH 0.12 和 Merman 0.14。安装该标签可用 `nsh add github:2fa0/nsh-mermaid@0.10.0`。下文的独立 Worker、MDLB、原生画布、文字轮廓和输入语义选项均已包含在该版本中；升级前查 [变更记录](CHANGELOG.md)。
-- **Git 标签 `0.9.0` 及更早版本** 使用 NSH 0.11 和 Merman 0.12.4。旧版 CLI 已有 `--worker`，不要据此推断它支持新版协议字段。
+- **Git 标签 `0.11.0`（当前工作区）** 由 `nsh-mermaid` 更名为 `beautiful-merman`，CLI 更名为 `bmerman`，Go 模块路径迁移到 `github.com/2fa0/beautiful-merman`。使用 NSH 0.12 和 Merman 0.14。安装该标签可用 `nsh add github:2fa0/beautiful-merman@0.11.0`。
+- **Git 标签 `0.10.0` 及更早版本** 使用旧包名 `nsh-mermaid` 和旧命令 `nsh-mermaid-cli`（`0.9.0` 及更早使用 NSH 0.11 和 Merman 0.12.4）。
 - 构建根包需要 Rust 1.97+。核对 [Cargo.toml](Cargo.toml)、[NSH 清单](nsh.json) 和宿主实际启用的 features。已有同名依赖时修改原条目。
 
 | 宿主或任务 | 入口 | 需要细节时查阅 |
 | --- | --- | --- |
 | NSH、AI 对话或原生 UI | `MermaidViewer`、`MermaidDiagram`、`mermaid_view()` | [NSH 接入](docs/nsh.md) |
 | 无头 Rust、终端渲染 | `render_mermaid`、`render_mermaid_ascii` | [Rust 快速入门](docs/quickstart-rust.md) |
-| 文件转换、管道、PNG、文字转路径 | `nsh-mermaid-cli render` | [CLI 参数与诊断](docs/cli.md) |
+| 文件转换、管道、PNG、文字转路径 | `bmerman render` | [CLI 参数与诊断](docs/cli.md) |
 | Go、MyGo、其他语言常驻渲染 | 独立 Worker 或完整 CLI 的 `--worker` | [嵌入指南](docs/embedding.md)、[协议 v1](protocol/v1.schema.json) |
 
 ## NSH 与流式 Markdown
 
-从 `nsh-mermaid/tsx` 导入组件。需要工具栏、缩放和导出时选 `MermaidViewer`，只展示图表用 `MermaidDiagram`。Rust UI 保留默认的 `nsh,fast`。
+从 `beautiful-merman/tsx` 导入组件。需要工具栏、缩放和导出时选 `MermaidViewer`，只展示图表用 `MermaidDiagram`。Rust UI 保留默认的 `nsh,fast`。
 
 给 `nsh/base` 的 `TextView` 接入流式消息时，传入完整 Markdown，让适配器识别 `mermaid` 和 `mmd` 围栏。直接调用图表组件或渲染接口时只传围栏内的源码。
 
 ```tsx
 import { TextView } from "nsh/base";
-import { createMermaidCodeBlockRenderer } from "nsh-mermaid/tsx";
+import { createMermaidCodeBlockRenderer } from "beautiful-merman/tsx";
 
 function Message(props: { markdown: string; id: string; streaming: () => boolean }) {
   const renderCodeBlock = createMermaidCodeBlockRenderer({
@@ -48,11 +48,11 @@ function Message(props: { markdown: string; id: string; streaming: () => boolean
 关闭默认 features，按需开启 `fast`。例如宿主与本仓库同级时，在已有的 `[dependencies]` 下使用以下条目。
 
 ```toml
-nsh-mermaid = { path = "../nsh-mermaid", default-features = false, features = ["fast"] }
+beautiful-merman = { path = "../beautiful-merman", default-features = false, features = ["fast"] }
 ```
 
 ```rust
-use nsh_mermaid::{AsciiRenderOptions, RenderOptions, render_mermaid, render_mermaid_ascii};
+use beautiful_merman::{AsciiRenderOptions, RenderOptions, render_mermaid, render_mermaid_ascii};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let source = "flowchart LR\nA[输入] --> B[输出]";
@@ -74,16 +74,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ```sh
 # 文件、终端、PNG、轮廓化和常驻协议
-cargo build --locked --release --no-default-features --features fast,cli,png --bin nsh-mermaid-cli
-target/release/nsh-mermaid-cli render examples/sample.mmd --format svg
+cargo build --locked --release --no-default-features --features fast,cli,png --bin bmerman
+target/release/bmerman render examples/sample.mmd --format svg
 
 # 由宿主监督的常驻子进程
-cargo build --locked --profile embedded -p nsh-mermaid-worker
-export NSH_MERMAID_WORKER="$PWD/target/embedded/nsh-mermaid-worker-embedded"
-"$NSH_MERMAID_WORKER" --capabilities
+cargo build --locked --profile embedded -p beautiful-merman-worker
+export BEAUTIFUL_MERMAN_WORKER="$PWD/target/embedded/beautiful-merman-worker-embedded"
+"$BEAUTIFUL_MERMAN_WORKER" --capabilities
 ```
 
-- 发布包内的轻量文件名为 `nsh-mermaid-worker`。根包的 `--features worker,fast` 仍保留终端依赖。轻量包保留 Merman 全部默认图表类型，支持 SVG 和 MDLB。需要 PNG 文件或 portable SVG 时选启用 `png` 的完整 CLI。
+- 发布包内的轻量文件名为 `beautiful-merman-worker`。根包的 `--features worker,fast` 仍保留终端依赖。轻量包保留 Merman 全部默认图表类型，支持 SVG 和 MDLB。需要 PNG 文件或 portable SVG 时选启用 `png` 的完整 CLI。
 - CLI 文件模式用 `-o` 指定新路径，已有文件不会被覆盖。`--outline-text` 仅限 SVG，与 `--interactive`、`--css-vars` 互斥。终端输出用 `--format unicode` 或 `--format ascii`。
 - 完整 CLI 的 release 构建可捕获渲染 panic。`embedded` 采用 `panic=abort`，宿主需处理子进程退出、当前请求失败和后续重启。Go 优先复用 [Go SDK](sdk/go) 与 [MyGo 适配器](adapters/mygo)，退出时关闭客户端。
 

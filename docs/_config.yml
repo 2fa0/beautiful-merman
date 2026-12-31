@@ -1,7 +1,7 @@
-title: nsh-mermaid
-description: Browserless, pure-Rust Mermaid rendering to resvg-safe SVG, PNG, or terminal ASCII — with a CLI, JSON worker, and Native Shell (NSH) components.
+title: beautiful-merman
+description: Native Mermaid rendering in Rust to resvg-safe SVG, PNG, or terminal ASCII — with a CLI, JSON worker, Go/MyGo SDK, and Native Shell (NSH) components.
 url: https://2fa0.github.io
-baseurl: /nsh-mermaid
+baseurl: /beautiful-merman
 
 theme: jekyll-theme-primer
 

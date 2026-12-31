@@ -1,15 +1,15 @@
 <div align="center">
 
-# nsh-mermaid
+# beautiful-merman · Native Mermaid rendering in Rust
 
-**纯 Rust 的 Mermaid 原生图表引擎——输出 SVG、PNG 与终端字符画，零 WebView、零浏览器、零 Node.js**
+**用 Rust 将 Mermaid 图表渲染为 SVG、PNG 或终端字符画，无需浏览器或 Node.js。**
 
-专为 [Native Shell (NSH)](https://nsh.dev/) 与 AI Agent 对话界面设计，同时提供纯 Rust 无头库与独立 CLI / Worker。<br/>
+可以直接调用 Rust 库或 CLI，也可以在 [Native Shell (NSH)](https://nsh.dev/) 中使用原生组件，在 MyGo 中渲染 Markdown 里的 Mermaid 代码块。<br/>
 底层基于 [Merman](https://github.com/Latias94/merman)（`0.14.0`），内置受 [`beautiful-mermaid`](https://github.com/lukilabs/beautiful-mermaid) 启发的双色主题派生引擎。
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/2fa0/nsh-mermaid?label=release)](https://github.com/2fa0/nsh-mermaid/releases)
-[![Release Workflow](https://github.com/2fa0/nsh-mermaid/actions/workflows/release.yml/badge.svg)](https://github.com/2fa0/nsh-mermaid/actions/workflows/release.yml)
+[![Release](https://img.shields.io/github/v/release/2fa0/beautiful-merman?label=release)](https://github.com/2fa0/beautiful-merman/releases)
+[![Release Workflow](https://github.com/2fa0/beautiful-merman/actions/workflows/release.yml/badge.svg)](https://github.com/2fa0/beautiful-merman/actions/workflows/release.yml)
 
 **简体中文** · [English](README.md)
 
@@ -17,13 +17,13 @@
 
 <br/>
 
-![nsh-mermaid 浅色主题、深色主题与终端 ASCII 渲染预览](assets/preview.png)
+![beautiful-merman 浅色主题、深色主题与终端 ASCII 渲染预览](assets/preview.png)
 
 </div>
 
 ---
 
-> `0.10.0` 已升级到 NSH 0.12，新增[原生画布和节点事件](docs/nsh.md#native-canvas)、[MDLB 导出](docs/cli.md#mdlb)、Mermaid 12/13 输入语义选择、Shoal 自定义曲线与独立轻量 Worker 构建。
+> `0.11.0` 已由 `nsh-mermaid` 更名为 `beautiful-merman`，CLI 更名为 `bmerman`，Go SDK 与 MyGo 适配模块在 `github.com/2fa0/beautiful-merman` 下发布为 `v0.2.0`。升级与兼容说明见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 按场景接入
 
@@ -31,9 +31,10 @@
 
 | 使用场景 | 安装方式 | 详细文档 |
 | --- | --- | --- |
-| **NSH 原生应用 / AI 对话界面**（`<MermaidViewer>`、`<TextView>`、流式防抖、SVG/PNG 导出） | `nsh add github:2fa0/nsh-mermaid@0.10.0` | [NSH 集成指南](docs/nsh.md) |
-| **纯 Rust 无头库**（SVG、Data URI、PNG、终端 Unicode/ASCII） | `nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", default-features = false, features = ["fast"] }` | [Rust 快速开始](docs/quickstart-rust.md) |
-| **独立 CLI / 跨语言 Worker**（命令行导出、Go / Python / Node.js 调用） | 下载 [GitHub Releases](https://github.com/2fa0/nsh-mermaid/releases) 或 `--features "fast,cli,png"` | [CLI 与 Worker 指南](docs/cli.md) |
+| **Rust 库**（直接调用渲染库，SVG、Data URI、PNG、终端字符画） | `beautiful-merman = { git = "https://github.com/2fa0/beautiful-merman", tag = "0.11.0", default-features = false, features = ["fast"] }` | [Rust 快速开始](docs/quickstart-rust.md) |
+| **CLI**（在脚本中导出 SVG/PNG 或终端预览） | 下载 [GitHub Releases](https://github.com/2fa0/beautiful-merman/releases) 或 `--features "fast,cli,png"` | [CLI 与 Worker 指南](docs/cli.md) |
+| **NSH 原生应用 / AI 对话界面**（`<MermaidViewer>`、`<TextView>`、流式防抖、SVG/PNG 导出） | `nsh add github:2fa0/beautiful-merman@0.11.0` | [NSH 集成指南](docs/nsh.md) |
+| **MyGo / Go 桌面应用**（Go SDK、轻量 Worker 与 Markdown 适配器） | `github.com/2fa0/beautiful-merman/sdk/go@v0.2.0` 与 `adapters/mygo@v0.2.0` | [Go 与 MyGo 接入指南](docs/embedding.md) |
 
 - **按需文本转轮廓**：`to_outlined_svg()` / `--outline-text` / `"outlineText": true` 把每个 `<text>` 换成按渲染机字体生成的字形轮廓，查看端没有中文字体也能画出标签（iOS 18 起中文字体不在光栅器扫描的目录里，`<text>` 中文会整段消失）；有字符无字形覆盖时报错而不是静默丢字。
 - **默认兼容 `resvg`**：采用 `SvgPipeline::resvg_safe()` 避免 `<foreignObject>`，纯 Rust sRGB 混色，自动扩展 `viewBox` 防裁切，支持透明画布。
@@ -46,7 +47,7 @@
 
 ## 渲染画廊
 
-以下全部由 `nsh-mermaid` 纯 Rust 引擎直接产出，支持范围与人工视觉对照记录见 [兼容性清单](docs/compatibility.md)。
+以下全部由 `beautiful-merman` 纯 Rust 引擎直接产出，支持范围与人工视觉对照记录见 [兼容性清单](docs/compatibility.md)。
 
 | | |
 | :---: | :---: |
@@ -68,7 +69,7 @@
 
 ```tsx
 import { TextView } from "nsh/base";
-import { MermaidViewer, createMermaidCodeBlockRenderer } from "nsh-mermaid/tsx";
+import { MermaidViewer, createMermaidCodeBlockRenderer } from "beautiful-merman/tsx";
 
 // 方式 A：接入 TextView 自动渲染 Markdown 中的 ```mermaid 代码块
 export function MarkdownMessage({ markdown, id }: { markdown: string; id: string }) {
@@ -88,11 +89,11 @@ export function DiagramCard({ code }: { code: string }) {
 
 ```toml
 [dependencies]
-nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", default-features = false, features = ["fast"] }
+beautiful-merman = { git = "https://github.com/2fa0/beautiful-merman", tag = "0.11.0", default-features = false, features = ["fast"] }
 ```
 
 ```rust
-use nsh_mermaid::{RenderOptions, render_mermaid};
+use beautiful_merman::{RenderOptions, render_mermaid};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let diagram = render_mermaid(
@@ -114,12 +115,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ```bash
 # 导出 SVG / PNG / 终端预览
-nsh-mermaid-cli render diagram.mmd -o diagram.svg
-nsh-mermaid-cli render diagram.mmd -o diagram.png --scale 2 --theme tokyo-night
-nsh-mermaid-cli render diagram.mmd --format unicode
+bmerman render diagram.mmd -o diagram.svg
+bmerman render diagram.mmd -o diagram.png --scale 2 --theme tokyo-night
+bmerman render diagram.mmd --format unicode
 
 # 常驻 NDJSON Worker（内置 panic 隔离与进程内 LRU 缓存）
-nsh-mermaid-cli --worker
+bmerman --worker
 ```
 
 > 五平台压缩包列表、全部参数约束与 `strict` JSON 协议见 [CLI 与 Worker 指南](docs/cli.md)。
@@ -144,7 +145,7 @@ nsh-mermaid-cli --worker
 | 层级 | 职责 |
 | --- | --- |
 | **Merman** | Mermaid 语法解析、布局计算、基础 SVG 与终端内核 |
-| **`nsh-mermaid`** | 源码预处理与实体解码、主题与分类色板派生、resvg 安全化后处理、原生 XY Chart、缓存与 `RenderScheduler`、NSH 组件与桥接、PNG 导出、CLI |
+| **`beautiful-merman`** | 源码预处理与实体解码、主题与分类色板派生、resvg 安全化后处理、原生 XY Chart、缓存与 `RenderScheduler`、NSH 组件与桥接、PNG 导出、CLI、Worker |
 | **你的宿主** | 决定渲染时机、布局承载与导出去向 |
 
 ---
@@ -164,7 +165,7 @@ nsh-mermaid-cli --worker
 | --- | :---: | --- |
 | `nsh` | 是 | NSH 原生组件（`MermaidView` / `mermaid_view()`）与 `MermaidBridge` |
 | `fast` | 是 | Merman 精简 SVG 快速路径，必要时自动回退 Mermaid v12 完整路径 |
-| `cli` | 否 | 构建零 NSH 依赖的 `nsh-mermaid-cli` 二进制 |
+| `cli` | 否 | 构建零 NSH 依赖的 `bmerman` 二进制 |
 | `png` | 否 | 通过 resvg 光栅化 PNG（`to_png`、CLI `-o *.png`、`MermaidBridge`）与文本转轮廓（`to_outlined_svg`、CLI `--outline-text`） |
 
 ### 开发与测试

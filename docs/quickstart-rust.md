@@ -1,6 +1,6 @@
 # 用 Rust 生成第一张 Mermaid 流程图
 
-准备好 Rust 1.97+ 和 Cargo，首次构建需要联网下载依赖。`rust-version` 是整包级声明，Cargo 不能按 feature 降级：只开无头引擎时依赖的最低版本是 1.95，但构建仍按 1.97 检查。下面固定使用 `0.10.0` 标签，不需要 NSH、Node.js 或浏览器参与渲染。想跟 `main` 上还没发布的改动，见文末「用 `main` 上的开发版」。
+准备好 Rust 1.97+ 和 Cargo，首次构建需要联网下载依赖。`rust-version` 是整包级声明，Cargo 不能按 feature 降级：只开无头引擎时依赖的最低版本是 1.95，但构建仍按 1.97 检查。下面固定使用 `0.11.0` 标签，不需要 NSH、Node.js 或浏览器参与渲染。想跟 `main` 上还没发布的改动，见文末「用 `main` 上的开发版」。
 
 ## 1. 创建项目
 
@@ -12,13 +12,13 @@ cd mermaid-demo
 把下面一行加到 `Cargo.toml` 已有的 `[dependencies]` 下。已有同名依赖时，替换那一行。
 
 ```toml
-nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", default-features = false, features = ["fast"] }
+beautiful-merman = { git = "https://github.com/2fa0/beautiful-merman", tag = "0.11.0", default-features = false, features = ["fast"] }
 ```
 
 ## 2. 替换 src/main.rs
 
 ```rust
-use nsh_mermaid::{RenderOptions, render_mermaid};
+use beautiful_merman::{RenderOptions, render_mermaid};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let source = "flowchart LR\nA[输入] --> B[渲染] --> C[完成]";
@@ -47,7 +47,7 @@ let diagram = render_mermaid(&source, &RenderOptions::default())?;
 ## 4. 换成别的主题
 
 ```rust
-use nsh_mermaid::{MermaidTheme, RenderOptions};
+use beautiful_merman::{MermaidTheme, RenderOptions};
 
 let options = RenderOptions::with_theme(MermaidTheme::TokyoNight).transparent(true);
 let diagram = render_mermaid(source, &options)?;
@@ -60,7 +60,7 @@ let diagram = render_mermaid(source, &options)?;
 `to_png` 从 `0.4.0` 起提供，要显式打开 `png` feature：
 
 ```toml
-nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", default-features = false, features = ["fast", "png"] }
+beautiful-merman = { git = "https://github.com/2fa0/beautiful-merman", tag = "0.11.0", default-features = false, features = ["fast", "png"] }
 ```
 
 ```rust
@@ -75,7 +75,7 @@ PNG 是把同一份 SVG 光栅化，所以主题、透明背景和留白与预�
 `render_mermaid_ascii` 不需要额外 feature：
 
 ```rust
-use nsh_mermaid::{AsciiRenderOptions, render_mermaid_ascii};
+use beautiful_merman::{AsciiRenderOptions, render_mermaid_ascii};
 
 let text = render_mermaid_ascii(source, &AsciiRenderOptions::default())?;
 println!("{text}");
@@ -90,9 +90,9 @@ println!("{text}");
 `render` 子命令和 `--help` 从 `0.4.0` 起提供。发布包里带一个零依赖的命令行工具，stdin 进、文件出：
 
 ```sh
-nsh-mermaid-cli render diagram.mmd -o diagram.svg
-nsh-mermaid-cli render diagram.mmd -o diagram.png --scale 2
-nsh-mermaid-cli render diagram.mmd --format unicode
+bmerman render diagram.mmd -o diagram.svg
+bmerman render diagram.mmd -o diagram.png --scale 2
+bmerman render diagram.mmd --format unicode
 ```
 
 下载地址和按平台解压的命令见 README 的「下载命令行工具」。
@@ -102,7 +102,7 @@ nsh-mermaid-cli render diagram.mmd --format unicode
 想试用 `main` 上尚未打标签的改动时，把依赖换成：
 
 ```toml
-nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", branch = "main", default-features = false, features = ["fast", "png"] }
+beautiful-merman = { git = "https://github.com/2fa0/beautiful-merman", branch = "main", default-features = false, features = ["fast", "png"] }
 ```
 
 `main` 上的接口不保证向后兼容。各版本的破坏性升级与迁移写法（含 `0.8 -> 0.9` 的 `#[non_exhaustive]` 选项结构体、`layout` / `curve` 字段与 NSH `0.11` 升级，以及 `0.7 -> 0.8` 的 `RenderedDiagram` 访问器变更）见 [CHANGELOG.md](../CHANGELOG.md)。
@@ -110,7 +110,7 @@ nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", branch = "main", de
 ## XY 图、主题 JSON 与浏览器换肤（0.4.0 起）
 
 ```rust
-use nsh_mermaid::{
+use beautiful_merman::{
     DiagramColors, MermaidTheme, RenderOptions, SvgColorMode, from_shiki_theme_json,
 };
 
@@ -137,7 +137,7 @@ fn xy_and_themes() -> Result<(), Box<dyn std::error::Error>> {
 
 ## 遇到问题
 
-- **duplicate key**　检查 `[dependencies]` 下是否同时写了两条 `nsh-mermaid`。
+- **duplicate key**　检查 `[dependencies]` 下是否同时写了两条 `beautiful-merman`。
 - **找不到 `to_png`**　`png` feature 没开，或依赖写成了 `default-features = false` 却没带 `png`。
 - **中文显示为方框**　先确认 SVG 文本中包含中文，再检查查看器 / 光栅化器可用的中文字体；PNG 用 `missing_font_families` 或 `--font-file`。
 - **解析失败**　输入文件只放 Mermaid 源码，去掉 Markdown 的起止围栏和语言标记；需要行列号时用 `diagnose(source)`，它只在你写的原文能映射时才给位置。
