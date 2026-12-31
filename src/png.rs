@@ -131,7 +131,7 @@ fn add_platform_fonts(db: &mut usvg::fontdb::Database) {
             _ => None,
         })
         .collect();
-    for sample in ["中", "繁", "あ", "한", "ع", "अ", "ก"] {
+    for sample in ["A", "中", "繁", "あ", "한", "ع", "अ", "ก"] {
         if let Ok(Some(face)) =
             registry.locate_fallback(&LocatedClusterQuery::new(sample), &NoopCheckpoint)
             && let Some(path) = face.provenance().path()
@@ -139,6 +139,46 @@ fn add_platform_fonts(db: &mut usvg::fontdb::Database) {
         {
             let _ = db.load_font_file(path);
         }
+    }
+}
+
+/// Ensures `Family::SansSerif` resolves to an installed face so SVGs whose font stack names
+/// missing desktop faces (such as `"Recursive Variable", arial, sans-serif` on minimal Linux)
+/// still find glyphs instead of dropping every `<text>` element.
+fn ensure_sans_serif_fallback(db: &mut usvg::fontdb::Database) {
+    let query = usvg::fontdb::Query {
+        families: &[usvg::fontdb::Family::SansSerif],
+        ..Default::default()
+    };
+    if db.query(&query).is_some() {
+        return;
+    }
+    let preferred = [
+        "Inter",
+        "Noto Sans",
+        "Liberation Sans",
+        "DejaVu Sans",
+        "Noto Sans CJK SC",
+        "Arial",
+        "Helvetica",
+    ];
+    let chosen = preferred
+        .iter()
+        .find(|name| {
+            db.faces().any(|face| {
+                face.families
+                    .iter()
+                    .any(|(fam, _)| fam.eq_ignore_ascii_case(name))
+            })
+        })
+        .map(|name| (*name).to_string())
+        .or_else(|| {
+            db.faces()
+                .next()
+                .and_then(|face| face.families.first().map(|(fam, _)| fam.clone()))
+        });
+    if let Some(family) = chosen {
+        db.set_sans_serif_family(family);
     }
 }
 
@@ -158,6 +198,7 @@ pub(crate) fn system_fonts() -> &'static Arc<usvg::fontdb::Database> {
         for id in placeholders {
             db.remove_face(id);
         }
+        ensure_sans_serif_fallback(&mut db);
         Arc::new(db)
     })
 }

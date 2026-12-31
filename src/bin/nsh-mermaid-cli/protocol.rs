@@ -789,13 +789,17 @@ mod tests {
             r#"{"code":"graph TD;A[Outlined label]","outlineText":true,"output":"svg"}"#,
         )
         .unwrap();
-        let svg = handle_request(req).svg.unwrap();
+        let resp = handle_request(req);
+        let svg = resp
+            .svg
+            .as_deref()
+            .unwrap_or_else(|| panic!("expected outlined SVG response, got: {resp:?}"));
         let mut limits = super::super::args::limits(nsh_mermaid::RenderBudget::Default);
         limits.max_svg_bytes = Some(svg.len());
-        assert!(super::super::args::check_export_size(&svg, &limits).is_ok());
+        assert!(super::super::args::check_export_size(svg, &limits).is_ok());
         limits.max_svg_bytes = Some(svg.len() - 1);
         assert!(matches!(
-            super::super::args::check_export_size(&svg, &limits),
+            super::super::args::check_export_size(svg, &limits),
             Err(RenderError::OutputTooLarge { .. })
         ));
     }

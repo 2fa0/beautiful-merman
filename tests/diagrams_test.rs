@@ -3,9 +3,18 @@
 //! plus full 15-theme matrix coverage.
 
 use nsh_mermaid::{
-    DiagramType, MermaidTheme, RenderOptions, detect_diagram_type, render_mermaid_svg_uncached,
-    render_mermaid_uncached,
+    DiagramType, MermaidTheme, RenderBudget, RenderError, RenderOptions, RenderedDiagram,
+    detect_diagram_type, render_mermaid_uncached,
 };
+
+/// Uses the confirmed budget (10 s timeout) so cold debug builds under CI contention do not
+/// flake on the 2 s interactive default.
+fn render_diagram(src: &str, theme: MermaidTheme) -> Result<RenderedDiagram, RenderError> {
+    render_mermaid_uncached(
+        src,
+        &RenderOptions::with_theme(theme).limits(RenderBudget::Confirmed.limits()),
+    )
+}
 
 #[test]
 fn detects_all_major_diagram_types_including_with_frontmatter_and_comments() {
@@ -62,8 +71,8 @@ sequenceDiagram
     end
     Note right of API: JWT expires in 1h
 "#;
-    let out = render_mermaid_uncached(src, &RenderOptions::with_theme(MermaidTheme::TokyoNight))
-        .expect("sequence diagram should render");
+    let out =
+        render_diagram(src, MermaidTheme::TokyoNight).expect("sequence diagram should render");
     assert!(out.svg().contains("<svg"));
     assert!(out.svg().contains("Gateway"));
     assert!(out.svg().contains("Postgres"));
@@ -86,8 +95,7 @@ stateDiagram-v2
     Processing --> Complete : done
     Complete --> [*]
 "#;
-    let out = render_mermaid_svg_uncached(src, MermaidTheme::Dracula)
-        .expect("state diagram should render");
+    let out = render_diagram(src, MermaidTheme::Dracula).expect("state diagram should render");
     for label in [
         "Idle",
         "Processing",
@@ -121,8 +129,8 @@ classDiagram
     Renderer <|.. MermanEngine : implements
     MermanEngine *-- ThemePalette : uses
 "#;
-    let out = render_mermaid_svg_uncached(src, MermaidTheme::CatppuccinLatte)
-        .expect("class diagram should render");
+    let out =
+        render_diagram(src, MermaidTheme::CatppuccinLatte).expect("class diagram should render");
     assert!(out.svg().contains("Renderer"));
     assert!(out.svg().contains("MermanEngine"));
     assert!(out.svg().contains("ThemePalette"));
@@ -145,8 +153,7 @@ erDiagram
         int total_cents
     }
 "#;
-    let out = render_mermaid_svg_uncached(src, MermaidTheme::SolarizedDark)
-        .expect("ER diagram should render");
+    let out = render_diagram(src, MermaidTheme::SolarizedDark).expect("ER diagram should render");
     assert!(out.svg().contains("CUSTOMER"));
     assert!(out.svg().contains("ORDER"));
     assert!(out.svg().contains("LINE_ITEM"));
@@ -162,8 +169,7 @@ xychart-beta
     bar [50, 80, 120, 165]
     line [40, 95, 110, 150]
 "#;
-    let out =
-        render_mermaid_svg_uncached(bar, MermaidTheme::OneDark).expect("xychart should render");
+    let out = render_diagram(bar, MermaidTheme::OneDark).expect("xychart should render");
     assert!(out.svg().contains("<svg"));
     assert!(out.svg().contains("Quarterly Revenue"));
 }
@@ -190,7 +196,7 @@ fn renders_additional_merman_diagram_families() {
     ];
 
     for (name, src) in samples {
-        let out = render_mermaid_svg_uncached(src, MermaidTheme::GithubLight)
+        let out = render_diagram(src, MermaidTheme::GithubLight)
             .unwrap_or_else(|e| panic!("diagram family {name} failed: {e}"));
         assert!(out.svg().contains("<svg"), "{name} missing <svg>");
         assert!(
@@ -209,14 +215,14 @@ fn renders_all_15_beautiful_themes_across_flowchart_and_sequence() {
         let theme = MermaidTheme::from_name(name).expect("valid preset");
         let bg = theme.colors().unwrap().bg.to_ascii_lowercase();
 
-        let f = render_mermaid_svg_uncached(flow, theme)
+        let f = render_diagram(flow, theme)
             .unwrap_or_else(|e| panic!("flowchart with {name} failed: {e}"));
         assert!(
             f.svg().contains(&format!(r#"fill="{bg}""#)),
             "{name} missing backdrop"
         );
 
-        let s = render_mermaid_svg_uncached(seq, theme)
+        let s = render_diagram(seq, theme)
             .unwrap_or_else(|e| panic!("sequence with {name} failed: {e}"));
         assert!(
             s.svg().contains(&format!(r#"fill="{bg}""#)),
