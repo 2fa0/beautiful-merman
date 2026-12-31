@@ -5,7 +5,7 @@
 **纯 Rust 的 Mermaid 原生图表引擎——输出 SVG、PNG 与终端字符画，零 WebView、零浏览器、零 Node.js**
 
 专为 [Native Shell (NSH)](https://nsh.dev/) 与 AI Agent 对话界面设计，同时提供纯 Rust 无头库与独立 CLI / Worker。<br/>
-底层基于 [Merman](https://github.com/Latias94/merman)（`0.13.1`），内置受 [`beautiful-mermaid`](https://github.com/lukilabs/beautiful-mermaid) 启发的双色主题派生引擎。
+底层基于 [Merman](https://github.com/Latias94/merman)（`0.14.0`），内置受 [`beautiful-mermaid`](https://github.com/lukilabs/beautiful-mermaid) 启发的双色主题派生引擎。
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/2fa0/nsh-mermaid?label=release)](https://github.com/2fa0/nsh-mermaid/releases)
@@ -23,6 +23,8 @@
 
 ---
 
+> 当前源码使用 NSH 0.12，支持[原生画布和节点事件](docs/nsh.md#native-canvas)、[MDLB 导出](docs/cli.md#mdlb)、Mermaid 12/13 输入语义选择和 Shoal 自定义曲线。以下 0.9.0 发布包不含这些改动。
+
 ## 按场景接入
 
 需要 **Rust 1.97+**。`rust-version` 是整包级声明，Cargo 不能按 feature 降级：只开无头引擎时依赖的最低版本是 1.95，但只要用这份包，构建就会按 1.97 检查。全链路不依赖浏览器或 Node.js：
@@ -33,6 +35,7 @@
 | **纯 Rust 无头库**（SVG、Data URI、PNG、终端 Unicode/ASCII） | `nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.9.0", default-features = false, features = ["fast"] }` | [Rust 快速开始](docs/quickstart-rust.md) |
 | **独立 CLI / 跨语言 Worker**（命令行导出、Go / Python / Node.js 调用） | 下载 [GitHub Releases](https://github.com/2fa0/nsh-mermaid/releases) 或 `--features "fast,cli,png"` | [CLI 与 Worker 指南](docs/cli.md) |
 
+- **按需文本转轮廓**：`to_outlined_svg()` / `--outline-text` / `"outlineText": true` 把每个 `<text>` 换成按渲染机字体生成的字形轮廓，查看端没有中文字体也能画出标签（iOS 18 起中文字体不在光栅器扫描的目录里，`<text>` 中文会整段消失）；有字符无字形覆盖时报错而不是静默丢字。
 - **默认兼容 `resvg`**：采用 `SvgPipeline::resvg_safe()` 避免 `<foreignObject>`，纯 Rust sRGB 混色，自动扩展 `viewBox` 防裁切，支持透明画布。
 - **共享 SVG 与低内存开销**：`RenderedDiagram` 以 `Arc<String>` 共享 SVG 内容，Data URI 改为按需调用 `to_data_uri()` 生成，减少大图复制与缓存占用；组件重绘在仅变更布局尺寸时复用图片源。
 - **面向 AI 流式与高并发**：流式防抖保留上一张有效图；全局有界 `RenderScheduler`（按 `RenderPriority` 出队、合并相同请求、订阅者计数取消、排队超时与结构化 `QueueFull`）；64 条 / 16 MiB 零拷贝 LRU 缓存（`Arc`）与默认 128 KiB / 4 MiB / 24 MP / 500 节点 / 1,000 流程图边 / 2s 的分档资源预算（「Render anyway」升到确认档而不是取消上限），终端渲染同样遵守默认预算与取消控制。
@@ -105,6 +108,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 > PNG 导出（`png` feature）、终端 ASCII/Unicode、Shiki 主题 JSON、XY Chart 与资源预算配置见 [Rust 快速开始](docs/quickstart-rust.md)。
 
+[在 Go 和 MyGo 应用中嵌入 Worker](docs/embedding.md)
+
 ### 3. 独立 CLI 与 NDJSON Worker
 
 ```bash
@@ -160,7 +165,7 @@ nsh-mermaid-cli --worker
 | `nsh` | 是 | NSH 原生组件（`MermaidView` / `mermaid_view()`）与 `MermaidBridge` |
 | `fast` | 是 | Merman 精简 SVG 快速路径，必要时自动回退 Mermaid v12 完整路径 |
 | `cli` | 否 | 构建零 NSH 依赖的 `nsh-mermaid-cli` 二进制 |
-| `png` | 否 | 通过 resvg 光栅化 PNG（`to_png`、CLI `-o *.png`、`MermaidBridge`） |
+| `png` | 否 | 通过 resvg 光栅化 PNG（`to_png`、CLI `-o *.png`、`MermaidBridge`）与文本转轮廓（`to_outlined_svg`、CLI `--outline-text`） |
 
 ### 开发与测试
 

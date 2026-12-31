@@ -5,7 +5,7 @@
 **Browserless, pure-Rust Mermaid rendering to `resvg`-safe SVG, PNG, or terminal ASCII — zero WebView, zero Node.js**
 
 Built for [Native Shell (NSH)](https://nsh.dev/) and AI agent chat UIs, and usable standalone as a headless Rust crate or persistent JSON worker / CLI.<br/>
-Powered by [Merman](https://github.com/Latias94/merman) (`0.13.1`) with a [`beautiful-mermaid`](https://github.com/lukilabs/beautiful-mermaid)–inspired two-color theming engine.
+Powered by [Merman](https://github.com/Latias94/merman) (`0.14.0`) with a [`beautiful-mermaid`](https://github.com/lukilabs/beautiful-mermaid)–inspired two-color theming engine.
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/2fa0/nsh-mermaid?label=release)](https://github.com/2fa0/nsh-mermaid/releases)
@@ -23,6 +23,8 @@ Powered by [Merman](https://github.com/Latias94/merman) (`0.13.1`) with a [`beau
 
 ---
 
+> Current branch: NSH 0.12, [native Canvas and node events](docs/nsh.md#native-canvas), [MDLB export](docs/cli.md#mdlb), Mermaid 12/13 input selection and Shoal curves. These changes are not in the 0.9.0 release.
+
 ## Pick Your Entry Point
 
 Requires **Rust 1.97+**. `rust-version` is a package-level declaration that Cargo cannot lower per feature: the headless-only dependency floor is 1.95, but the package is checked against 1.97. No browser or Node.js runtime:
@@ -33,6 +35,7 @@ Requires **Rust 1.97+**. `rust-version` is a package-level declaration that Carg
 | **Headless Rust crate** (SVG, Data URI, PNG, terminal Unicode/ASCII) | `nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.9.0", default-features = false, features = ["fast"] }` | [Rust Quick Start](docs/quickstart-rust.md) |
 | **Standalone CLI / worker** (terminal preview, CI export, Go / Python / Node.js) | Download [GitHub Releases](https://github.com/2fa0/nsh-mermaid/releases) or `--features "fast,cli,png"` | [CLI & Worker Guide](docs/cli.md) |
 
+- **Text as outlines on demand**: `to_outlined_svg()` / `--outline-text` / `"outlineText": true` turn every `<text>` into glyph paths taken from the rendering host's fonts, so a viewer that ships no CJK face (iOS 18+ moved its Chinese font out of the directories a rasterizer scans) still draws the labels; a character no installed font covers is reported instead of silently dropped.
 - **`resvg`-safe by default**: Uses `SvgPipeline::resvg_safe()` (no `<foreignObject>`), pure-Rust sRGB color mixing, automatic `viewBox` padding, and transparent canvas support.
 - **Shared SVG & low memory overhead**: `RenderedDiagram` shares SVG markup behind an `Arc<String>`, encodes Data URIs on demand via `to_data_uri()`, and reuses the submitted image source when only layout bounds change.
 - **Built for AI streaming & concurrency**: Streaming debounce retains the last valid diagram; bounded `RenderScheduler` orders its queue by `RenderPriority`, deduplicates in-flight renders, cancels on last subscriber drop, and reports queue pressure as structured `QueueFull` / `QueueTimeout` errors; 64-entry / 16 MiB zero-copy `Arc` LRU cache with tiered budgets (128 KiB source / 4 MiB SVG / 24 MP canvas / 500 nodes / 1,000 flowchart edges / 2 s by default — "render anyway" raises them, it does not remove them), enforced on terminal rendering too with cancellation support.
@@ -105,6 +108,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 > PNG export (`png` feature), terminal ASCII/Unicode, Shiki theme JSON, XY charts, and render budgets: [docs/quickstart-rust.md](docs/quickstart-rust.md).
 
+[Embed the worker with Go or MyGo](docs/embedding.md)
+
 ### 3. Standalone CLI & NDJSON Worker
 
 ```bash
@@ -160,7 +165,7 @@ Also supports **Mono Mode** (derive a full palette from just `bg` + `fg`) and di
 | `nsh` | Yes | NSH native components (`MermaidView` / `mermaid_view()`) and `MermaidBridge` |
 | `fast` | Yes | Merman compact SVG fast path with automatic Mermaid v12 fallback |
 | `cli` | No | Standalone zero-NSH `nsh-mermaid-cli` binary |
-| `png` | No | PNG rasterization via `resvg` (`to_png`, CLI `-o *.png`, `MermaidBridge`) |
+| `png` | No | PNG rasterization via `resvg` (`to_png`, CLI `-o *.png`, `MermaidBridge`) and text outlining (`to_outlined_svg`, CLI `--outline-text`) |
 
 ### Development & Testing
 
