@@ -1,4 +1,4 @@
-// Package mermaid renders diagrams through a supervised nsh-mermaid worker.
+// Package mermaid renders diagrams through a supervised beautiful-merman worker.
 package mermaid
 
 import (
@@ -10,7 +10,7 @@ import (
 )
 
 type Config struct {
-	Path      string        // Defaults to NSH_MERMAID_WORKER, application resources, then PATH.
+	Path      string        // Defaults to BEAUTIFUL_MERMAN_WORKER, NSH_MERMAID_WORKER, application resources, then PATH.
 	Timeout   time.Duration // Defaults to 15 seconds, including time spent waiting.
 	CacheSize int           // Number of successful renders. Zero disables caching.
 }

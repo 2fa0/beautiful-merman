@@ -1,9 +1,9 @@
-module github.com/2fa0/nsh-mermaid/adapters/mygo
+module github.com/2fa0/beautiful-merman/adapters/mygo
 
 go 1.27.3
 
 require (
-	github.com/2fa0/nsh-mermaid/sdk/go v0.1.0
+	github.com/2fa0/beautiful-merman/sdk/go v0.2.0
 	github.com/egoist/mygo v1.0.0-beta.17
 )
 
@@ -14,4 +14,4 @@ require (
 	golang.org/x/text v0.43.0 // indirect
 )
 
-replace github.com/2fa0/nsh-mermaid/sdk/go => ../../sdk/go
+replace github.com/2fa0/beautiful-merman/sdk/go => ../../sdk/go

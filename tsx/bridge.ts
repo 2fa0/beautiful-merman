@@ -1,10 +1,10 @@
 import { colorScheme } from "nsh";
-import { MermaidBridge } from "nsh-mermaid";
+import { MermaidBridge } from "beautiful-merman";
 
 import type { EdgeCurveName, FlowchartLayoutName } from "./diagram";
 import type { DiagramColors, MermaidThemeName } from "./themes";
 
-/** Native capabilities compiled into the `nsh-mermaid` Rust extension. */
+/** Native capabilities compiled into the `beautiful-merman` Rust extension. */
 export interface MermaidCapabilities {
   /** Whether the `png` Cargo feature (resvg PNG rasterization) is enabled. */
   png: boolean;

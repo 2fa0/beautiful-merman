@@ -1,8 +1,8 @@
 {
-  "name": "nsh-mermaid",
-  "version": "0.10.0",
+  "name": "beautiful-merman",
+  "version": "0.11.0",
   "nsh": ">=0.12",
   "exports": {
-    "nsh-mermaid/tsx": "tsx/index.tsx"
+    "beautiful-merman/tsx": "tsx/index.tsx"
   }
 }

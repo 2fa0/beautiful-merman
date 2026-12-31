@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "nsh-mermaid worker v1, one NDJSON frame",
+  "title": "beautiful-merman worker v1, one NDJSON frame",
   "oneOf": [
     {"$ref": "#/$defs/render"},
     {"$ref": "#/$defs/cancel"},

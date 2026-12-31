@@ -2,7 +2,7 @@ package mermaidmygo
 
 import (
 	"context"
-	mermaid "github.com/2fa0/nsh-mermaid/sdk/go"
+	mermaid "github.com/2fa0/beautiful-merman/sdk/go"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
@@ -60,8 +60,8 @@ func TestMarkdownPixels(t *testing.T) {
 	}
 }
 func TestWorkerSVG(t *testing.T) {
-	if os.Getenv("NSH_MERMAID_WORKER") == "" {
-		t.Skip("set NSH_MERMAID_WORKER")
+	if os.Getenv("BEAUTIFUL_MERMAN_WORKER") == "" && os.Getenv("NSH_MERMAID_WORKER") == "" {
+		t.Skip("set BEAUTIFUL_MERMAN_WORKER or NSH_MERMAID_WORKER")
 	}
 	c, err := mermaid.New(mermaid.Config{})
 	if err != nil {

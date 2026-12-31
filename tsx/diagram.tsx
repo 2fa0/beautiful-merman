@@ -1,5 +1,5 @@
 import { Scroll, View, type StyleProp, type ViewStyle } from "nsh";
-import { MermaidView } from "nsh-mermaid";
+import { MermaidView } from "beautiful-merman";
 
 import type { DiagramColors, MermaidThemeName } from "./themes";
 

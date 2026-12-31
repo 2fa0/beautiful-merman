@@ -137,7 +137,7 @@ pub use component::{MermaidBridge, MermaidView, MermaidViewProps, mermaid_view};
 use nsh_core::prelude::*;
 
 #[cfg(feature = "nsh")]
-#[native_module("nsh-mermaid")]
+#[native_module("beautiful-merman")]
 fn native(registry: &mut Registry) {
     registry.register::<MermaidView>();
     registry.module::<MermaidBridge>();

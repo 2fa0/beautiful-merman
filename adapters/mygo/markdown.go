@@ -7,7 +7,7 @@ import (
 	"math"
 	"sync"
 
-	mermaid "github.com/2fa0/nsh-mermaid/sdk/go"
+	mermaid "github.com/2fa0/beautiful-merman/sdk/go"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"

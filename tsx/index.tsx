@@ -1,4 +1,4 @@
-import { MermaidView } from "nsh-mermaid";
+import { MermaidView } from "beautiful-merman";
 
 export {
   BEAUTIFUL_THEMES,

@@ -1,4 +1,4 @@
-/** Curated `beautiful-mermaid` theme presets built into `nsh-mermaid`. */
+/** Curated `beautiful-mermaid` theme presets built into `beautiful-merman`. */
 export const BEAUTIFUL_THEMES = [
   "zinc-light",
   "zinc-dark",

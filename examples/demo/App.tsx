@@ -7,7 +7,7 @@ import {
   createMermaidCodeBlockRenderer,
   type DiagramColors,
   type MermaidThemeName,
-} from "nsh-mermaid/tsx";
+} from "beautiful-merman/tsx";
 
 interface Sample {
   id: string;
@@ -20,7 +20,7 @@ const SAMPLES: Sample[] = [
     id: "flowchart",
     label: "Flowchart",
     code: `flowchart TD
-  A[Markdown Fence] --> B[nsh-mermaid nshm]
+  A[Markdown Fence] --> B[beautiful-merman nshm]
   B --> C[Two-Color sRGB Palette]
   C --> D[Merman Rust Engine]
   D --> E[Native resvg Image]`,
@@ -30,7 +30,7 @@ const SAMPLES: Sample[] = [
     label: "Sequence",
     code: `sequenceDiagram
   participant App as NSH TSX App
-  participant Ext as nsh-mermaid (Rust)
+  participant Ext as beautiful-merman (Rust)
   participant Engine as Merman
   App->>Ext: <MermaidDiagram theme colors />
   Ext->>Engine: RenderRequest::svg
@@ -297,7 +297,7 @@ function App() {
   return (
     <View class="flex-1 bg-background p-5 gap-4">
       <View class="gap-1">
-        <Text class="text-xl font-semibold text-foreground">nsh-mermaid</Text>
+        <Text class="text-xl font-semibold text-foreground">beautiful-merman</Text>
         <Text class="text-sm text-muted-foreground">
           Native Mermaid diagrams in NSH with beautiful-mermaid theming — zero WebView
         </Text>

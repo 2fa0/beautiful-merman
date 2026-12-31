@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -194,9 +196,100 @@ func TestInvalidUTF8IsNotSilentlyReplaced(t *testing.T) {
 	}
 }
 
+func TestWorkerDiscovery(t *testing.T) {
+	dir := t.TempDir()
+	makeBin := func(name string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	newBin := makeBin("beautiful-merman-worker")
+	oldBin := makeBin("nsh-mermaid-worker")
+	oldCLI := makeBin("nsh-mermaid-cli")
+
+	t.Run("prefers new env var over legacy", func(t *testing.T) {
+		t.Setenv(envWorker, newBin)
+		t.Setenv(legacyEnvWorker, oldBin)
+		got, err := discover("")
+		if err != nil || got != newBin {
+			t.Fatalf("got %q, %v; want %q", got, err, newBin)
+		}
+	})
+
+	t.Run("falls back to legacy env var", func(t *testing.T) {
+		t.Setenv(envWorker, "")
+		t.Setenv(legacyEnvWorker, oldBin)
+		got, err := discover("")
+		if err != nil || got != oldBin {
+			t.Fatalf("got %q, %v; want %q", got, err, oldBin)
+		}
+	})
+
+	t.Run("explicit invalid path errors without fallback", func(t *testing.T) {
+		t.Setenv(envWorker, newBin)
+		t.Setenv(legacyEnvWorker, oldBin)
+		if _, err := discover(filepath.Join(dir, "missing")); err == nil {
+			t.Fatal("expected error for invalid explicit path")
+		}
+		t.Setenv(envWorker, filepath.Join(dir, "missing"))
+		if _, err := discover(""); err == nil {
+			t.Fatal("expected error for invalid BEAUTIFUL_MERMAN_WORKER")
+		}
+	})
+
+	t.Run("prefers new names then legacy names in same dir", func(t *testing.T) {
+		available := map[string]bool{
+			oldCLI: true,
+			oldBin: true,
+		}
+		look := func(candidate string) (string, error) {
+			if available[candidate] {
+				return candidate, nil
+			}
+			return "", exec.ErrNotFound
+		}
+		got, err := discoverIn([]string{dir}, "darwin", look)
+		if err != nil || got != oldBin {
+			t.Fatalf("got %q, %v; want %q", got, err, oldBin)
+		}
+		delete(available, oldBin)
+		got, err = discoverIn([]string{dir}, "darwin", look)
+		if err != nil || got != oldCLI {
+			t.Fatalf("got %q, %v; want %q", got, err, oldCLI)
+		}
+		newCLI := filepath.Join(dir, "bmerman")
+		available[newCLI] = true
+		got, err = discoverIn([]string{dir}, "darwin", look)
+		if err != nil || got != newCLI {
+			t.Fatalf("got %q, %v; want %q", got, err, newCLI)
+		}
+		available[newBin] = true
+		got, err = discoverIn([]string{dir}, "darwin", look)
+		if err != nil || got != newBin {
+			t.Fatalf("got %q, %v; want %q", got, err, newBin)
+		}
+	})
+
+	t.Run("windows appends exe extension", func(t *testing.T) {
+		want := filepath.Join(dir, "beautiful-merman-worker.exe")
+		look := func(candidate string) (string, error) {
+			if candidate == want {
+				return candidate, nil
+			}
+			return "", exec.ErrNotFound
+		}
+		got, err := discoverIn([]string{dir}, "windows", look)
+		if err != nil || got != want {
+			t.Fatalf("got %q, %v; want %q", got, err, want)
+		}
+	})
+}
+
 func TestWorker(t *testing.T) {
-	if os.Getenv("NSH_MERMAID_WORKER") == "" {
-		t.Skip("set NSH_MERMAID_WORKER")
+	if os.Getenv(envWorker) == "" && os.Getenv(legacyEnvWorker) == "" {
+		t.Skip("set BEAUTIFUL_MERMAN_WORKER or NSH_MERMAID_WORKER")
 	}
 	c, err := New(Config{})
 	if err != nil {

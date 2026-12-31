@@ -17,34 +17,65 @@ import (
 	"unicode/utf8"
 )
 
+const (
+	envWorker       = "BEAUTIFUL_MERMAN_WORKER"
+	legacyEnvWorker = "NSH_MERMAID_WORKER"
+)
+
+var workerBaseNames = []string{
+	"beautiful-merman-worker",
+	"bmerman",
+	"nsh-mermaid-worker",
+	"nsh-mermaid-cli",
+}
+
+func workerNames(goos string) []string {
+	if goos != "windows" {
+		return workerBaseNames
+	}
+	names := make([]string, 0, len(workerBaseNames)*2)
+	for _, n := range workerBaseNames {
+		names = append(names, n+".exe", n)
+	}
+	return names
+}
+
 func discover(path string) (string, error) {
 	if path == "" {
-		path = os.Getenv("NSH_MERMAID_WORKER")
+		path = os.Getenv(envWorker)
+	}
+	if path == "" {
+		path = os.Getenv(legacyEnvWorker)
 	}
 	if path != "" {
 		return exec.LookPath(path)
 	}
-	names := []string{"nsh-mermaid-worker", "nsh-mermaid-cli"}
+	var dirs []string
 	if exe, err := os.Executable(); err == nil {
 		dir := filepath.Dir(exe)
-		dirs := []string{dir}
+		dirs = append(dirs, dir)
 		if runtime.GOOS == "darwin" {
 			dirs = append(dirs, filepath.Join(dir, "../Resources"), filepath.Join(dir, "../Helpers"))
 		}
-		for _, d := range dirs {
-			for _, n := range names {
-				if p, err := exec.LookPath(filepath.Join(d, n)); err == nil {
-					return p, nil
-				}
+	}
+	return discoverIn(dirs, runtime.GOOS, exec.LookPath)
+}
+
+func discoverIn(dirs []string, goos string, look func(string) (string, error)) (string, error) {
+	names := workerNames(goos)
+	for _, d := range dirs {
+		for _, n := range names {
+			if p, err := look(filepath.Join(d, n)); err == nil {
+				return p, nil
 			}
 		}
 	}
 	for _, n := range names {
-		if p, err := exec.LookPath(n); err == nil {
+		if p, err := look(n); err == nil {
 			return p, nil
 		}
 	}
-	return "", fmt.Errorf("nsh-mermaid-worker: %w", exec.ErrNotFound)
+	return "", fmt.Errorf("beautiful-merman-worker: %w", exec.ErrNotFound)
 }
 
 type worker struct {
