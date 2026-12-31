@@ -27,6 +27,7 @@ export interface MermaidExportOptions {
   nodeSpacing?: number;
   layerSpacing?: number;
   layout?: FlowchartLayoutName;
+  compatibility?: "v12" | "v13";
   curve?: EdgeCurveName;
   customCss?: string;
   strokeWidth?: number;
@@ -36,6 +37,8 @@ export interface MermaidExportOptions {
 }
 
 interface RawMermaidBridge {
+  exportDrawListBase64?: (code: string, options: string) => Promise<string>;
+  export_draw_list_base64?: (code: string, options: string) => Promise<string>;
   capabilities?: () => string | MermaidCapabilities;
   getSvg?: (code: string, optionsJson: string) => Promise<string>;
   get_svg?: (code: string, optionsJson: string) => Promise<string>;
@@ -103,3 +106,13 @@ export async function exportMermaidPngBase64(
 }
 
 export { MermaidBridge };
+
+/** Binary Merman drawing commands in an application/octet-stream data URI. */
+export async function exportMermaidDrawListBase64(
+  code: string,
+  options?: Omit<MermaidExportOptions, "padding" | "customCss" | "strokeWidth" | "borderRadius">,
+): Promise<string> {
+  const fn = rawBridge?.exportDrawListBase64 ?? rawBridge?.export_draw_list_base64;
+  if (!fn) throw new Error("DrawList export unavailable");
+  return fn(code, serializeExportOptions(options));
+}

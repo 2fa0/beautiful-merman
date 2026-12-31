@@ -20,6 +20,7 @@ export {
 } from "./diagram";
 export {
   MermaidBridge,
+  exportMermaidDrawListBase64,
   exportMermaidPngBase64,
   exportMermaidSvg,
   getMermaidCapabilities,
