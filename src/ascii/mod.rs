@@ -4,7 +4,7 @@
 //! 16-color, 256-color, 24-bit TrueColor ANSI, or HTML `<span>` colorization derived from any
 //! [`MermaidTheme`] or [`DiagramColors`].
 //!
-//! Merman 0.13's terminal renderer covers all 35 built-in diagram families (34 diagrammatic +
+//! Merman's terminal renderer covers all 35 built-in diagram families (34 diagrammatic +
 //! `info` as structured text), while XY charts use our dedicated native terminal renderer first.
 
 pub mod ansi;
@@ -32,6 +32,7 @@ pub use validate::{DiagonalPosition, assert_no_diagonals, find_diagonal_lines};
 /// `AsciiRenderOptions`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AsciiRenderOptions {
+    pub compatibility: merman::CompatibilityPolicy,
     /// `true` = pure ASCII (`+`, `-`, `|`, `>`), `false` = Unicode box-drawing (`┌`, `─`, `│`, `►`).
     pub use_ascii: bool,
     /// Horizontal spacing between nodes / columns (default: `5`).
@@ -51,6 +52,7 @@ pub struct AsciiRenderOptions {
 impl Default for AsciiRenderOptions {
     fn default() -> Self {
         Self {
+            compatibility: Default::default(),
             use_ascii: false,
             padding_x: 5,
             padding_y: 3,
@@ -227,7 +229,7 @@ fn render_terminal(
         terminal = terminal.with_color_theme(palette);
     }
 
-    let configured = crate::engine::terminal_renderer(&options.limits)?;
+    let configured = crate::engine::terminal_renderer(&options.limits, options.compatibility)?;
     let engine = configured.as_ref().unwrap_or_else(|| renderer());
     let render = |source: &str| {
         engine.render(RenderRequest::ascii(

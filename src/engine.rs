@@ -8,9 +8,7 @@ use svgtypes::Color;
 pub use merman::OperationControl;
 use merman::model::MermaidConfig;
 use merman::svg::SvgPipeline;
-use merman::{
-    LayoutBackend, PrepareSourceRequest, PreparedSource, Renderer, SvgEnvironment,
-};
+use merman::{LayoutBackend, PrepareSourceRequest, PreparedSource, Renderer, SvgEnvironment};
 
 use crate::cache;
 pub use crate::cache::clear_render_cache;
@@ -39,6 +37,8 @@ use crate::xychart::{XychartOutcome, render_xychart_svg_controlled};
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderedDiagram {
     svg: Arc<String>,
+    #[cfg(feature = "nsh")]
+    pub(crate) scene: Option<Arc<crate::native::Scene>>,
     width: f32,
     height: f32,
 }
@@ -55,6 +55,8 @@ impl RenderedDiagram {
         }
         Ok(Self {
             svg: Arc::new(svg.into()),
+            #[cfg(feature = "nsh")]
+            scene: None,
             width,
             height,
         })
@@ -100,16 +102,26 @@ pub(crate) fn renderer() -> &'static Renderer {
             MermaidConfig::empty_object(),
             Some(DEFAULT_MAX_EDGES),
             false,
+            Default::default(),
         )
         .expect("default renderer config is valid")
     })
 }
 
-pub(crate) fn terminal_renderer(limits: &RenderLimits) -> Result<Option<Renderer>, RenderError> {
-    if limits.max_edges == Some(DEFAULT_MAX_EDGES) {
+pub(crate) fn terminal_renderer(
+    limits: &RenderLimits,
+    policy: merman::CompatibilityPolicy,
+) -> Result<Option<Renderer>, RenderError> {
+    if policy == Default::default() && limits.max_edges == Some(DEFAULT_MAX_EDGES) {
         return Ok(None);
     }
-    build_renderer(MermaidConfig::empty_object(), limits.max_edges, false).map(Some)
+    build_renderer(
+        MermaidConfig::empty_object(),
+        limits.max_edges,
+        false,
+        policy,
+    )
+    .map(Some)
 }
 
 /// Internal render failure carrying both the [`RenderError`] and any structured [`Diagnostic`]
@@ -287,13 +299,13 @@ fn render_mermaid_uncached_internal(
     let explicit_colors = options.resolved_colors();
     let palette = explicit_colors.as_ref().map(DiagramColors::resolve);
     // One place decides what gets parsed and in which order (see `preprocess::parse_input`).
-    let input = parse_input(trimmed).ok_or(RenderError::EmptySource)?;
     let family = detect_diagram_type(trimmed);
 
     // XY charts have their own pipeline: Merman's chart renderer cannot express the dot grid,
     // rounded bars or smooth lines. Try the raw source first, then the entity-decoded retry,
     // and fall through to Merman for anything it does not recognise.
     if family == DiagramType::XYChart && options.xychart_native {
+        let input = parse_input(trimmed).ok_or(RenderError::EmptySource)?;
         let chart_palette = chart_palette(options, palette.as_ref());
         let mut rendered = None;
         for candidate in [Some(input.first()), input.second()].into_iter().flatten() {
@@ -320,7 +332,143 @@ fn render_mermaid_uncached_internal(
         }
     }
 
-    let has_dagre_opts = options.curve.is_some()
+    with_prepared(
+        source,
+        trimmed,
+        options,
+        control,
+        palette.as_ref(),
+        options.wants_canvas(),
+        |engine, prepared, rendered_source| {
+            let rendered_family = detect_diagram_type(rendered_source);
+            // Start from the renderer's default request so it inherits the active profile (`Auto` +
+            // Shoal preference under `fast`, or `MermaidV12Parity` without `fast`).
+            // `with_environment` preserves profile and layout preferences.
+            let mut request = engine.default_svg_request();
+            if rendered_family == DiagramType::Class {
+                request = request.with_environment(class_svg_environment());
+            }
+            // NSH rasterizes with resvg, which drops HTML labels in foreignObject.
+            let request = request.with_pipeline(SvgPipeline::resvg_safe());
+            let svg = engine
+                .render_prepared_svg_data(prepared, request, control.clone())
+                .map_err(engine_error)?;
+
+            let config = &prepared.metadata().effective_config;
+            let uses_palette = palette.is_some() && config.get_str("theme") == Some("base");
+            let background = (!options.transparent).then(|| {
+                if uses_palette && options.color_mode == SvgColorMode::CssVars {
+                    // The root carries `--bg`, so a retheme reaches the backdrop too. Keeping it a
+                    // variable also means a source that pins `#bg` for a node cannot freeze the canvas.
+                    return "var(--bg)".to_string();
+                }
+                let fallback = match palette.as_ref().filter(|_| uses_palette) {
+                    Some(palette) => palette.bg.as_str(),
+                    None if config.get_str("theme") == Some("dark")
+                        || config.get_bool("themeVariables.darkMode") == Some(true) =>
+                    {
+                        "#333333"
+                    }
+                    None => "#ffffff",
+                };
+                opaque_background(config.get_str("themeVariables.background"), fallback)
+            });
+            let active_palette = palette.as_ref().filter(|_| uses_palette);
+            let declarations = if active_palette.is_some()
+                && (options.color_mode == SvgColorMode::CssVars
+                    || matches!(rendered_family, DiagramType::C4 | DiagramType::Journey))
+            {
+                crate::svg::recolor::color_declarations(rendered_source)
+            } else {
+                String::new()
+            };
+            let svg = if let Some(palette) = active_palette {
+                recolor_family_defaults(&svg, rendered_family, palette, &declarations)
+            } else {
+                svg
+            };
+
+            // Some families (XY charts) paint their own canvas inside the SVG. A transparent render
+            // has to drop it too, or the diagram keeps a white sheet under it.
+            let svg = if options.transparent {
+                remove_chart_background(&svg)
+            } else {
+                svg
+            };
+
+            let padding = options.effective_padding(palette.is_some());
+            let (svg, width, height) = try_apply_svg_canvas(&svg, background.as_deref(), padding)
+                .ok_or_else(|| {
+                RenderError::Engine("Canvas padding produces non-finite SVG dimensions".into())
+            })?;
+            // Cost ceilings on the finished canvas, before the (potentially large) SVG is styled again,
+            // base64-encoded and cached.
+            check_canvas(width, height, &options.limits)?;
+            check_nodes(&svg, &options.limits)?;
+            let svg = polish_svg(
+                &svg,
+                rendered_family,
+                active_palette,
+                options.transparent,
+                &options.svg_style,
+            );
+            // Browser-only mode: resolve the renderer's own colors into variables *before* any custom
+            // CSS is injected. Scanning afterwards also rewrote hexes a user wrote on purpose and turned
+            // hex-like selectors into `var(…)`.
+            let svg = match active_palette {
+                Some(palette) if options.color_mode == SvgColorMode::CssVars => {
+                    apply_css_vars_with_declarations(
+                        &svg,
+                        palette,
+                        explicit_colors.as_ref(),
+                        &declarations,
+                    )
+                }
+                _ => svg,
+            };
+            let mut style = options.svg_style.clone();
+            // XY chart font sizes are already resolved per role during layout.
+            if family == DiagramType::XYChart {
+                style.font_size = None;
+            }
+            let svg = apply_svg_styles(&svg, &style);
+            check_svg_size(&svg, &options.limits)?;
+
+            let diagram = RenderedDiagram::new(svg, width, height)?;
+            #[cfg(feature = "nsh")]
+            if options.wants_canvas() {
+                let mut diagram = diagram;
+                if let Ok((bytes, list)) = emit_binary(
+                    engine,
+                    prepared,
+                    control,
+                    &options.limits,
+                    background.as_deref(),
+                ) {
+                    diagram.scene =
+                        crate::native::Scene::new(list, bytes.len(), options.transparent)
+                            .map(Arc::new);
+                }
+                control_cancelled(control)?;
+                return Ok(diagram);
+            }
+            Ok(diagram)
+        },
+    )
+}
+
+fn with_prepared<T>(
+    source: &str,
+    trimmed: &str,
+    options: &RenderOptions,
+    control: &OperationControl,
+    palette: Option<&ResolvedPalette>,
+    compact: bool,
+    emit: impl FnOnce(&Renderer, &PreparedSource, &str) -> Result<T, RenderFailure>,
+) -> Result<T, RenderFailure> {
+    let family = detect_diagram_type(trimmed);
+    let input = parse_input(trimmed).ok_or(RenderError::EmptySource)?;
+    let has_dagre_opts = (!compact && options.curve.is_some())
         || [options.node_spacing, options.layer_spacing]
             .into_iter()
             .flatten()
@@ -331,7 +479,7 @@ fn render_mermaid_uncached_internal(
             FlowchartLayout::Shoal => false,
             FlowchartLayout::Auto => has_dagre_opts,
         };
-    let configured = renderer_with_defaults(options, palette.as_ref(), family, use_dagre)?;
+    let configured = renderer_with_defaults(options, palette, family, use_dagre, compact)?;
     let mut engine = configured.as_ref().unwrap_or_else(|| renderer());
     let mut rendered_source = input.first();
     let mut prepared = match prepare_svg(
@@ -391,10 +539,10 @@ fn render_mermaid_uncached_internal(
             source_options.theme = MermaidTheme::Default;
             (source_options, None)
         } else {
-            (options.clone(), palette.as_ref())
+            (options.clone(), palette)
         };
         source_override_engine =
-            renderer_with_defaults(&override_opts, override_palette, family, use_dagre)?;
+            renderer_with_defaults(&override_opts, override_palette, family, use_dagre, compact)?;
         engine = source_override_engine
             .as_ref()
             .unwrap_or_else(|| renderer());
@@ -408,96 +556,124 @@ fn render_mermaid_uncached_internal(
         )?;
     }
 
-    let rendered_family = detect_diagram_type(rendered_source);
-    // Start from the renderer's default request so it inherits the active profile (`Auto` +
-    // Shoal preference under `fast`, or `MermaidV12Parity` without `fast`).
-    // `with_environment` preserves profile and layout preferences in Merman 0.13.1.
-    let mut request = engine.default_svg_request();
-    if rendered_family == DiagramType::Class {
-        request = request.with_environment(class_svg_environment());
+    emit(engine, &prepared, rendered_source)
+}
+
+/// Emit Merman's binary drawing commands directly, without SVG post-processing.
+pub fn render_draw_list_binary(
+    source: &str,
+    options: &RenderOptions,
+) -> Result<Vec<u8>, RenderError> {
+    render_draw_list_binary_controlled(source, options, &control(options))
+}
+
+pub fn render_draw_list_binary_controlled(
+    source: &str,
+    options: &RenderOptions,
+    control: &OperationControl,
+) -> Result<Vec<u8>, RenderError> {
+    render_draw_list_binary_controlled_diagnosed(source, options, control)
+        .map_err(|failure| failure.error)
+}
+
+/// Preserve the original parser's compatibility policy and diagnostic for the CLI.
+#[doc(hidden)]
+pub fn render_draw_list_binary_controlled_diagnosed(
+    source: &str,
+    options: &RenderOptions,
+    control: &OperationControl,
+) -> Result<Vec<u8>, RenderFailure> {
+    let trimmed = admit(source, options, Some(control))?;
+    let palette = options
+        .resolved_colors()
+        .as_ref()
+        .map(DiagramColors::resolve);
+    with_prepared(
+        source,
+        trimmed,
+        options,
+        control,
+        palette.as_ref(),
+        true,
+        |engine, prepared, _| {
+            let config = &prepared.metadata().effective_config;
+            let background = (!options.transparent).then(|| {
+                let fallback = match config.get_str("theme") {
+                    Some("base") => palette.as_ref().map_or("#ffffff", |p| p.bg.as_str()),
+                    Some("dark") => "#333333",
+                    _ => "#ffffff",
+                };
+                opaque_background(config.get_str("themeVariables.background"), fallback)
+            });
+            Ok(emit_binary(
+                engine,
+                prepared,
+                control,
+                &options.limits,
+                background.as_deref(),
+            )?
+            .0)
+        },
+    )
+}
+
+fn emit_binary(
+    engine: &Renderer,
+    prepared: &PreparedSource,
+    control: &OperationControl,
+    limits: &RenderLimits,
+    background: Option<&str>,
+) -> Result<(Vec<u8>, merman::DrawList), RenderError> {
+    let mut request = engine.default_draw_list_request().with_expand_markers(true);
+    if let Some(bg) = background.and_then(|bg| merman::theme::Color::parse(bg).ok()) {
+        request = request.with_background(bg);
     }
-    // NSH rasterizes with resvg, which drops HTML labels in foreignObject.
-    let request = request.with_pipeline(SvgPipeline::resvg_safe());
-    let svg = engine
-        .render_prepared_svg_data(&prepared, request, control.clone())
+    let bytes = engine
+        .render_prepared_draw_list_binary(prepared, request, control.clone())
         .map_err(engine_error)?;
-
-    let config = &prepared.metadata().effective_config;
-    let uses_palette = palette.is_some() && config.get_str("theme") == Some("base");
-    let background = (!options.transparent).then(|| {
-        if uses_palette && options.color_mode == SvgColorMode::CssVars {
-            // The root carries `--bg`, so a retheme reaches the backdrop too. Keeping it a
-            // variable also means a source that pins `#bg` for a node cannot freeze the canvas.
-            return "var(--bg)".to_string();
-        }
-        let fallback = match palette.as_ref().filter(|_| uses_palette) {
-            Some(palette) => palette.bg.as_str(),
-            None if config.get_str("theme") == Some("dark")
-                || config.get_bool("themeVariables.darkMode") == Some(true) =>
-            {
-                "#333333"
-            }
-            None => "#ffffff",
-        };
-        opaque_background(config.get_str("themeVariables.background"), fallback)
-    });
-    let active_palette = palette.as_ref().filter(|_| uses_palette);
-    let declarations = if active_palette.is_some()
-        && (options.color_mode == SvgColorMode::CssVars
-            || matches!(rendered_family, DiagramType::C4 | DiagramType::Journey))
+    if let Some(limit) = limits.max_svg_bytes
+        && bytes.len() > limit
     {
-        crate::svg::recolor::color_declarations(rendered_source)
-    } else {
-        String::new()
-    };
-    let svg = if let Some(palette) = active_palette {
-        recolor_family_defaults(&svg, rendered_family, palette, &declarations)
-    } else {
-        svg
-    };
-
-    // Some families (XY charts) paint their own canvas inside the SVG. A transparent render
-    // has to drop it too, or the diagram keeps a white sheet under it.
-    let svg = if options.transparent {
-        remove_chart_background(&svg)
-    } else {
-        svg
-    };
-
-    let padding = options.effective_padding(palette.is_some());
-    let (svg, width, height) = try_apply_svg_canvas(&svg, background.as_deref(), padding)
-        .ok_or_else(|| {
-            RenderError::Engine("Canvas padding produces non-finite SVG dimensions".into())
-        })?;
-    // Cost ceilings on the finished canvas, before the (potentially large) SVG is styled again,
-    // base64-encoded and cached.
-    check_canvas(width, height, &options.limits)?;
-    check_nodes(&svg, &options.limits)?;
-    let svg = polish_svg(
-        &svg,
-        rendered_family,
-        active_palette,
-        options.transparent,
-        &options.svg_style,
-    );
-    // Browser-only mode: resolve the renderer's own colors into variables *before* any custom
-    // CSS is injected. Scanning afterwards also rewrote hexes a user wrote on purpose and turned
-    // hex-like selectors into `var(…)`.
-    let svg = match active_palette {
-        Some(palette) if options.color_mode == SvgColorMode::CssVars => {
-            apply_css_vars_with_declarations(&svg, palette, explicit_colors.as_ref(), &declarations)
-        }
-        _ => svg,
-    };
-    let mut style = options.svg_style.clone();
-    // XY chart font sizes are already resolved per role during layout.
-    if family == DiagramType::XYChart {
-        style.font_size = None;
+        return Err(RenderError::OutputTooLarge {
+            bytes: bytes.len(),
+            limit,
+        });
     }
-    let svg = apply_svg_styles(&svg, &style);
-    check_svg_size(&svg, &options.limits)?;
-
-    RenderedDiagram::new(svg, width, height).map_err(Into::into)
+    let list =
+        merman::DrawList::from_binary(&bytes).map_err(|e| RenderError::Engine(e.to_string()))?;
+    check_canvas(
+        list.viewport().width as f32,
+        list.viewport().height as f32,
+        limits,
+    )?;
+    if let Some(limit) = limits.max_nodes
+        && list
+            .groups()
+            .iter()
+            .filter(|g| g.role == merman::draw_list::DrawRole::Node)
+            .map(|g| {
+                use merman::draw_list::DrawItem::*;
+                // A single group can contain many adjacent nodes.
+                g.items
+                    .iter()
+                    .filter(|item| {
+                        matches!(
+                            item,
+                            Rect { .. } | Circle { .. } | Ellipse { .. } | Polygon { .. } | Path(_)
+                        )
+                    })
+                    .count()
+                    .max(1)
+            })
+            .sum::<usize>()
+            > limit
+    {
+        return Err(RenderError::TooLarge(format!(
+            "drawing exceeds {limit}-node budget"
+        )));
+    }
+    control_cancelled(control)?;
+    Ok((bytes, list))
 }
 
 /// The palette a native XY chart paints with: the active theme's, or a neutral fallback for
@@ -621,6 +797,10 @@ pub(crate) fn check_source_size(source: &str, limits: &RenderLimits) -> Result<(
 
 fn check_cached_output(hit: &RenderedDiagram, limits: &RenderLimits) -> Result<(), RenderError> {
     check_svg_size(hit.svg(), limits)?;
+    #[cfg(feature = "nsh")]
+    if let Some(scene) = &hit.scene {
+        scene.check_limits(limits)?;
+    }
     check_canvas(hit.width(), hit.height(), limits)?;
     check_nodes(hit.svg(), limits)
 }
@@ -640,7 +820,11 @@ fn check_svg_size(svg: &str, limits: &RenderLimits) -> Result<(), RenderError> {
 ///
 /// Checked on cache hits as well as fresh renders: it is `O(1)` from the stored size, and it
 /// is what a host actually has to draw.
-fn check_canvas(width: f32, height: f32, limits: &RenderLimits) -> Result<(), RenderError> {
+pub(crate) fn check_canvas(
+    width: f32,
+    height: f32,
+    limits: &RenderLimits,
+) -> Result<(), RenderError> {
     let Some(limit) = limits.max_canvas_pixels else {
         return Ok(());
     };
@@ -750,6 +934,7 @@ fn renderer_with_defaults(
     palette: Option<&ResolvedPalette>,
     family: DiagramType,
     use_dagre: bool,
+    compact: bool,
 ) -> Result<Option<Renderer>, RenderError> {
     let font_size = options
         .svg_style
@@ -758,9 +943,11 @@ fn renderer_with_defaults(
     let theme_defaults = render_config_json(options, palette);
     let uses_default_edges = options.limits.max_edges == Some(DEFAULT_MAX_EDGES);
     let has_class_padding = family == DiagramType::Class;
-    if theme_defaults.is_none()
+    if !compact
+        && theme_defaults.is_none()
         && font_size.is_none()
         && !use_dagre
+        && options.compatibility == Default::default()
         && uses_default_edges
         && !has_class_padding
     {
@@ -773,6 +960,14 @@ fn renderer_with_defaults(
         ),
         None => MermaidConfig::empty_object(),
     };
+    if compact {
+        defaults.set_value("htmlLabels", serde_json::json!(false));
+        defaults.set_value("flowchart.htmlLabels", serde_json::json!(false));
+        defaults.set_value("look", serde_json::json!("classic"));
+        if options.curve.is_none() {
+            defaults.set_value("flowchart.curve", serde_json::json!("linear"));
+        }
+    }
     if has_class_padding {
         defaults.set_value("class.padding", serde_json::json!(DEFAULT_CLASS_PADDING));
     }
@@ -802,7 +997,13 @@ fn renderer_with_defaults(
         }
     }
 
-    build_renderer(defaults, options.limits.max_edges, use_dagre).map(Some)
+    build_renderer(
+        defaults,
+        options.limits.max_edges,
+        use_dagre,
+        options.compatibility,
+    )
+    .map(Some)
 }
 
 fn class_svg_environment() -> SvgEnvironment {
@@ -820,18 +1021,21 @@ fn build_renderer(
     mut defaults: MermaidConfig,
     max_edges: Option<usize>,
     use_dagre: bool,
+    policy: merman::CompatibilityPolicy,
 ) -> Result<Renderer, RenderError> {
     defaults.set_value(
         "maxEdges",
         serde_json::json!(effective_max_edges(max_edges)),
     );
-    // Apply profile presets before site overrides (per Merman 0.13 builder precedence).
+    // Apply profile presets before site overrides (per Merman builder precedence).
     #[cfg(feature = "fast")]
     let builder = Renderer::builder().fast_defaults();
     #[cfg(not(feature = "fast"))]
     let builder = Renderer::builder().parity_v12_defaults();
-    let builder = builder.with_site_config(defaults);
-    // Shoal uses fixed spacing and does not support custom curves or Dagre spacing.
+    let builder = builder
+        .with_site_config(defaults)
+        .with_compatibility_policy(policy);
+    // Shoal supports curves but still uses fixed spacing.
     // A source-owned backend still takes precedence over this site default.
     let builder = if use_dagre {
         builder.with_default_layout(LayoutBackend::Dagre)

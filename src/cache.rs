@@ -39,6 +39,16 @@ fn canonical_f32_bits(value: f32) -> u32 {
     }
 }
 
+// An over-budget native scene falls back to SVG. Cache that decision only for
+// requests with matching budgets, since SVG and MDLB can differ on all three.
+#[cfg(feature = "nsh")]
+#[derive(Debug, PartialEq, Eq, Hash)]
+struct SceneLimits {
+    bytes: Option<usize>,
+    nodes: Option<usize>,
+    pixels: Option<u64>,
+}
+
 /// Normalized view of a request, used for both hashing and equality.
 ///
 /// `padding` is keyed raw, not resolved: two requests that differ only in "unset" versus an
@@ -47,7 +57,7 @@ fn canonical_f32_bits(value: f32) -> u32 {
 /// resolved value merged those two renders and the second request got the first one's canvas.
 ///
 /// Most `limits` remain excluded because they are re-checked against the cached output on hit.
-/// `max_edges` is enforced by Merman during flowchart parsing and Merman 0.13 does not expose
+/// `max_edges` is enforced by Merman during flowchart parsing and Merman does not expose
 /// an exact expanded edge count on `PreparedSource`, so `max_edges` is part of the cache key to
 /// guarantee a strict edge budget can never receive a diagram admitted only by a looser budget.
 #[derive(Debug, PartialEq, Eq, Hash)]
@@ -61,6 +71,9 @@ struct ComparableKey<'a> {
     node_spacing_bits: Option<u32>,
     layer_spacing_bits: Option<u32>,
     layout: FlowchartLayout,
+    compatibility: merman::CompatibilityPolicy,
+    #[cfg(feature = "nsh")]
+    scene_limits: Option<SceneLimits>,
     curve: Option<EdgeCurve>,
     custom_css: Option<&'a str>,
     stroke_width_bits: Option<u32>,
@@ -87,6 +100,13 @@ fn comparable_key<'a>(source: &'a str, options: &'a RenderOptions) -> Comparable
         node_spacing_bits: options.node_spacing.map(canonical_f32_bits),
         layer_spacing_bits: options.layer_spacing.map(canonical_f32_bits),
         layout: options.layout,
+        compatibility: options.compatibility,
+        #[cfg(feature = "nsh")]
+        scene_limits: options.native_canvas.then_some(SceneLimits {
+            bytes: options.limits.max_svg_bytes,
+            nodes: options.limits.max_nodes,
+            pixels: options.limits.max_canvas_pixels,
+        }),
         curve: options.curve,
         custom_css: style.custom_css.as_deref(),
         stroke_width_bits: style.stroke_width.map(canonical_f32_bits),
@@ -164,7 +184,14 @@ fn options_bytes(options: &RenderOptions) -> usize {
 }
 
 fn payload_bytes(source: &str, options: &RenderOptions, diagram: &RenderedDiagram) -> usize {
-    source.len() + options_bytes(options) + diagram.svg().len()
+    let bytes = source.len() + options_bytes(options) + diagram.svg().len();
+    #[cfg(feature = "nsh")]
+    let bytes = bytes
+        + diagram
+            .scene
+            .as_ref()
+            .map_or(0, |s| s.bytes.saturating_mul(4));
+    bytes
 }
 
 impl CacheEntry {
@@ -311,6 +338,27 @@ pub fn clear_render_cache() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "nsh")]
+    #[test]
+    fn native_fallback_is_scoped_to_output_limits() {
+        for native_canvas in [false, true] {
+            let opts = RenderOptions {
+                native_canvas,
+                ..Default::default()
+            };
+            for other in [
+                opts.clone().max_nodes(Some(1)),
+                opts.clone().max_svg_bytes(Some(64)),
+                opts.clone().max_canvas_pixels(Some(100)),
+            ] {
+                assert_eq!(
+                    comparable_key("a", &opts) != comparable_key("a", &other),
+                    native_canvas
+                );
+            }
+        }
+    }
 
     fn make_diagram(svg: &str) -> Arc<RenderedDiagram> {
         Arc::new(RenderedDiagram::new(svg, 100.0, 50.0).expect("valid test diagram"))

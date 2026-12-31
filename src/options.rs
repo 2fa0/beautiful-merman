@@ -90,8 +90,8 @@ pub const CONFIRMED_TIMEOUT: Duration = Duration::from_secs(10);
 /// * `max_canvas_pixels` — `width * height` of the finished `viewBox`, reported as
 ///   [`RenderError::TooLarge`](crate::RenderError::TooLarge). Enforced on cache hits too.
 ///
-/// Limits are not part of the cache key: the same source under the same style renders the
-/// same bytes, whichever budget admitted it.
+/// The cache keys the edge limit and, for native scenes, the output budgets
+/// that determine SVG fallback. Other limits are checked on every request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct RenderLimits {
@@ -221,7 +221,7 @@ pub enum FlowchartLayout {
     Auto,
     /// Prefers Merman's fast Shoal layout engine (fixed spacing, low latency).
     ///
-    /// Shoal has no curve interpolation and fixed spacing, so `curve`, `node_spacing` and
+    /// Shoal uses fixed spacing, so `node_spacing` and
     /// `layer_spacing` are ignored under it. The CLI, the JSON / NDJSON protocol and the
     /// `MermaidBridge` export entry points reject that combination; the Rust API and the view
     /// props stay lenient and simply drop those fields.
@@ -264,6 +264,9 @@ pub enum EdgeCurve {
     Cardinal,
     MonotoneX,
     MonotoneY,
+    BumpX,
+    BumpY,
+    CatmullRom,
 }
 
 impl EdgeCurve {
@@ -284,6 +287,9 @@ impl EdgeCurve {
             "natural" => Some(Self::Natural),
             "cardinal" => Some(Self::Cardinal),
             "monotonex" => Some(Self::MonotoneX),
+            "bumpx" => Some(Self::BumpX),
+            "bumpy" => Some(Self::BumpY),
+            "catmullrom" => Some(Self::CatmullRom),
             "monotoney" => Some(Self::MonotoneY),
             _ => None,
         }
@@ -300,6 +306,9 @@ impl EdgeCurve {
             Self::Natural => "natural",
             Self::Cardinal => "cardinal",
             Self::MonotoneX => "monotoneX",
+            Self::BumpX => "bumpX",
+            Self::BumpY => "bumpY",
+            Self::CatmullRom => "catmullRom",
             Self::MonotoneY => "monotoneY",
         }
     }
@@ -313,6 +322,11 @@ impl EdgeCurve {
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderOptions {
+    /// Select input semantics before parsing. Defaults to Mermaid 13.
+    pub compatibility: merman::CompatibilityPolicy,
+    #[cfg(feature = "nsh")]
+    /// Also prepare an NSH Canvas scene when the diagram supports it.
+    pub native_canvas: bool,
     /// Built-in theme preset (`Auto`, any of the 15 `beautiful-mermaid` themes, or 5 classic Mermaid themes).
     pub theme: MermaidTheme,
     /// Palette overrides. Unset slots inherit from the resolved theme.
@@ -380,6 +394,9 @@ impl Default for RenderOptions {
             node_spacing: None,
             layer_spacing: None,
             layout: FlowchartLayout::Auto,
+            compatibility: Default::default(),
+            #[cfg(feature = "nsh")]
+            native_canvas: false,
             curve: None,
             svg_style: SvgStyleOptions::default(),
             color_mode: SvgColorMode::Resolved,
@@ -391,6 +408,19 @@ impl Default for RenderOptions {
 }
 
 impl RenderOptions {
+    pub(crate) fn wants_canvas(&self) -> bool {
+        #[cfg(feature = "nsh")]
+        {
+            self.native_canvas
+                && self.svg_style.is_empty()
+                && self.padding.is_none()
+                && self.color_mode == SvgColorMode::Resolved
+        }
+        #[cfg(not(feature = "nsh"))]
+        {
+            false
+        }
+    }
     /// Creates options starting from a built-in [`MermaidTheme`] preset.
     pub fn with_theme(theme: MermaidTheme) -> Self {
         Self {
@@ -476,6 +506,10 @@ impl RenderOptions {
         self
     }
 
+    pub fn compatibility(mut self, policy: merman::CompatibilityPolicy) -> Self {
+        self.compatibility = policy;
+        self
+    }
     /// Sets the flowchart edge curve interpolation style.
     pub fn curve(mut self, curve: EdgeCurve) -> Self {
         self.curve = Some(curve);

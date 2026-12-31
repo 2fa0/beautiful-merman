@@ -70,6 +70,8 @@ pub mod error;
 pub mod layout;
 pub mod options;
 #[cfg(feature = "png")]
+pub mod outline;
+#[cfg(feature = "png")]
 pub mod png;
 pub mod preprocess;
 pub mod render_task;
@@ -80,6 +82,8 @@ pub mod xychart;
 
 #[cfg(feature = "nsh")]
 pub mod component;
+#[cfg(feature = "nsh")]
+mod native;
 
 pub use ascii::{
     AsciiRenderOptions, AsciiTheme, ColorMode, detect_color_mode, diagram_colors_to_ascii_theme,
@@ -91,12 +95,14 @@ pub use cache::{
 pub use debounce::{Coalescer, DEFAULT_MAX_WAIT_MS, DEFAULT_QUIET_MS, DebouncePolicy, Due};
 pub use diagnostic::{Diagnostic, diagnose, diagnose_with_control};
 pub use engine::{
-    OperationControl, RenderedDiagram, cached_mermaid, render_mermaid, render_mermaid_shared,
+    OperationControl, RenderedDiagram, cached_mermaid, render_draw_list_binary,
+    render_draw_list_binary_controlled, render_mermaid, render_mermaid_shared,
     render_mermaid_shared_controlled, render_mermaid_svg, render_mermaid_svg_uncached,
     render_mermaid_uncached, render_mermaid_uncached_controlled,
 };
 pub use error::RenderError;
 pub use layout::{DisplayBounds, SizeError, display_size};
+pub use merman::CompatibilityPolicy;
 pub use options::{
     CONFIRMED_MAX_CANVAS_PIXELS, CONFIRMED_MAX_EDGES, CONFIRMED_MAX_NODES,
     CONFIRMED_MAX_SOURCE_BYTES, CONFIRMED_MAX_SVG_BYTES, CONFIRMED_TIMEOUT,
@@ -104,6 +110,8 @@ pub use options::{
     DEFAULT_MAX_SVG_BYTES, DEFAULT_PADDING, DEFAULT_TIMEOUT, EdgeCurve, FlowchartLayout,
     RenderBudget, RenderLimits, RenderOptionOverrides, RenderOptions, SvgColorMode,
 };
+#[cfg(feature = "png")]
+pub use outline::{OutlineError, OutlineOptions};
 #[cfg(feature = "png")]
 pub use png::{MAX_PIXELS, PngError, PngOptions};
 pub use preprocess::{DiagramType, decode_xml_entities, detect_diagram_type};
