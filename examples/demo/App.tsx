@@ -131,6 +131,7 @@ const MARKDOWN_SAMPLE = [
 ].join("\n");
 
 function App() {
+  const pickedNode = signal("");
   const selectedId = signal(SAMPLES[0].id);
   const selectedTheme = signal<MermaidThemeName>("auto");
   const transparent = signal(false);
@@ -305,7 +306,7 @@ function App() {
       <View class="flex-row flex-wrap gap-2">
         {SAMPLES.map((sample) => (
           <Button
-            onPress={() => selectedId.set(sample.id)}
+            onPress={() => { pickedNode.set(""); selectedId.set(sample.id); }}
             class="px-3 py-1.5 rounded-lg"
             classList={{
               "bg-primary": selectedId() === sample.id,
@@ -454,6 +455,9 @@ function App() {
         </View>
       </View>
 
+      {() => selectedId() === "flowchart" && !showMarkdownDemo() ? (
+        <Text class="text-sm text-foreground">{() => pickedNode() || "Select a flowchart node"}</Text>
+      ) : null}
       <Scroll class="flex-1 rounded-xl border border-border bg-card p-4">
         {() =>
           showMarkdownDemo() ? (
@@ -472,6 +476,9 @@ function App() {
             />
           ) : (
             <MermaidViewer
+              nativeCanvas={selectedId() === "flowchart"}
+              onNodePress={({ label }) => pickedNode.set(label)}
+              compatibility="v13"
               title={currentSample().label}
               code={currentSample().code}
               theme={useMonoOverride() ? "base" : selectedTheme()}
