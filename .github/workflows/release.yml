@@ -30,7 +30,7 @@ jobs:
       - name: Verify release tag against Cargo.toml
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          version=$(cargo metadata --locked --no-deps --format-version 1 | jq -er '.packages[] | select(.name == "nsh-mermaid") | .version')
+          version=$(cargo metadata --locked --no-deps --format-version 1 | jq -er '.packages[] | select(.name == "beautiful-merman") | .version')
           if [[ "${GITHUB_REF_NAME#v}" != "$version" ]]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match crate version $version"
             exit 1
@@ -89,11 +89,11 @@ jobs:
         with:
           key: cli-${{ matrix.target }}
 
-      - name: Build nsh-mermaid-cli
+      - name: Build bmerman
         shell: bash
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
-        run: cargo build --release --locked --no-default-features --features "$CLI_FEATURES" --bin nsh-mermaid-cli --target ${{ matrix.target }}
+        run: cargo build --release --locked --no-default-features --features "$CLI_FEATURES" --bin bmerman --target ${{ matrix.target }}
 
       - name: Build and package embedded worker
         shell: bash
@@ -102,9 +102,9 @@ jobs:
         run: |
           set -euo pipefail
           target="${{ matrix.target }}"
-          cargo build --locked --profile embedded -p nsh-mermaid-worker --target "$target"
-          binary="target/$target/embedded/nsh-mermaid-worker${{ matrix.bin_ext }}"
-          cp "target/$target/embedded/nsh-mermaid-worker-embedded${{ matrix.bin_ext }}" "$binary"
+          cargo build --locked --profile embedded -p beautiful-merman-worker --target "$target"
+          binary="target/$target/embedded/beautiful-merman-worker${{ matrix.bin_ext }}"
+          cp "target/$target/embedded/beautiful-merman-worker-embedded${{ matrix.bin_ext }}" "$binary"
           if [[ "$RUNNER_OS" == macOS ]]; then codesign --force --sign - "$binary"; fi
           if [[ "${{ matrix.cross_linux_arm64 }}" != true ]]; then
             "$binary" --capabilities | python -c 'import json,sys; assert json.load(sys.stdin)["protocolVersion"] == 1'
@@ -115,8 +115,8 @@ jobs:
       - name: Upload embedded worker
         uses: actions/upload-artifact@v4
         with:
-          name: nsh-mermaid-worker-${{ matrix.target }}
-          path: nsh-mermaid-worker-*
+          name: beautiful-merman-worker-${{ matrix.target }}
+          path: beautiful-merman-worker-*
           if-no-files-found: error
 
       - name: Write CLI help for the archive
@@ -127,10 +127,10 @@ jobs:
           set -euo pipefail
           if [[ "${{ matrix.cross_linux_arm64 }}" == "true" ]]; then
             # The arm64 binary cannot run on this runner: build a host copy for its help text.
-            cargo build --release --locked --no-default-features --features "$CLI_FEATURES" --bin nsh-mermaid-cli
-            ./target/release/nsh-mermaid-cli --help > USAGE.txt
+            cargo build --release --locked --no-default-features --features "$CLI_FEATURES" --bin bmerman
+            ./target/release/bmerman --help > USAGE.txt
           else
-            ./target/${{ matrix.target }}/release/nsh-mermaid-cli${{ matrix.bin_ext }} --help > USAGE.txt
+            ./target/${{ matrix.target }}/release/bmerman${{ matrix.bin_ext }} --help > USAGE.txt
           fi
           grep -q -- "--scale" USAGE.txt
           grep -q -- "--font-file" USAGE.txt
@@ -140,16 +140,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          STAGE="nsh-mermaid-cli-${{ matrix.target }}"
+          STAGE="bmerman-${{ matrix.target }}"
           mkdir -p "$STAGE"
-          cp "target/${{ matrix.target }}/release/nsh-mermaid-cli" "$STAGE/"
+          cp "target/${{ matrix.target }}/release/bmerman" "$STAGE/"
           if [[ "${{ matrix.os }}" == macos-* ]]; then
-            strip "$STAGE/nsh-mermaid-cli" || true
-            codesign --force --sign - "$STAGE/nsh-mermaid-cli" || true
+            strip "$STAGE/bmerman" || true
+            codesign --force --sign - "$STAGE/bmerman" || true
           elif [[ "${{ matrix.cross_linux_arm64 }}" == "true" ]]; then
-            aarch64-linux-gnu-strip "$STAGE/nsh-mermaid-cli" || true
+            aarch64-linux-gnu-strip "$STAGE/bmerman" || true
           else
-            strip "$STAGE/nsh-mermaid-cli" || true
+            strip "$STAGE/bmerman" || true
           fi
           cp LICENSE README.md README.zh-CN.md USAGE.txt "$STAGE/"
           mkdir -p "$STAGE/docs"
@@ -161,9 +161,9 @@ jobs:
         if: matrix.archive == 'zip'
         shell: pwsh
         run: |
-          $stage = "nsh-mermaid-cli-${{ matrix.target }}"
+          $stage = "bmerman-${{ matrix.target }}"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item "target\${{ matrix.target }}\release\nsh-mermaid-cli.exe" "$stage\"
+          Copy-Item "target\${{ matrix.target }}\release\bmerman.exe" "$stage\"
           Copy-Item "LICENSE", "README.md", "README.zh-CN.md", "USAGE.txt" "$stage\"
           New-Item -ItemType Directory -Force -Path "$stage\docs" | Out-Null
           Copy-Item "docs\compatibility.md", "docs\quickstart-rust.md" "$stage\docs\"
@@ -173,8 +173,8 @@ jobs:
       - name: Upload release archive
         uses: actions/upload-artifact@v4
         with:
-          name: nsh-mermaid-cli-${{ matrix.target }}
-          path: nsh-mermaid-cli-${{ matrix.target }}.${{ matrix.archive }}
+          name: bmerman-${{ matrix.target }}
+          path: bmerman-${{ matrix.target }}.${{ matrix.archive }}
 
   release:
     name: Create GitHub Release

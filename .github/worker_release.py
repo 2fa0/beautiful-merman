@@ -18,12 +18,12 @@ PLATFORMS = {
 def archive(target):
     system, arch = PLATFORMS[target]
     suffix = "zip" if system == "windows" else "tar.gz"
-    return f"nsh-mermaid-worker-{system}-{arch}.{suffix}"
+    return f"beautiful-merman-worker-{system}-{arch}.{suffix}"
 
 
 def package(target):
     name = archive(target)
-    binary = "nsh-mermaid-worker" + (".exe" if name.endswith(".zip") else "")
+    binary = "beautiful-merman-worker" + (".exe" if name.endswith(".zip") else "")
     files = [Path("target", target, "embedded", binary), Path("LICENSE"),
              Path("docs/embedding.md"), Path("docs/cli.md"), Path("protocol/v1.schema.json")]
     if name.endswith(".zip"):
@@ -46,7 +46,11 @@ def index(version):
                               sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
     data = dict(version=version, protocolVersion=1, workers=artifacts)
     (root / "manifest.json").write_text(json.dumps(data, indent=2) + "\n")
-    files = sorted([*root.glob("nsh-mermaid-*"), root / "manifest.json"])
+    files = sorted([
+        *root.glob("bmerman-*"),
+        *root.glob("beautiful-merman-worker-*"),
+        root / "manifest.json",
+    ])
     (root / "SHA256SUMS.txt").write_text("".join(
         f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in files))
 

@@ -129,27 +129,27 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build the CLI a user downloads
-        run: cargo build --locked --no-default-features --features fast,cli,png --bin nsh-mermaid-cli
+        run: cargo build --locked --no-default-features --features fast,cli,png --bin bmerman
       - name: Help works without reading stdin
         run: |
           set -euo pipefail
-          ./target/debug/nsh-mermaid-cli --help | tee /dev/stderr | grep -q -- "--format"
-          ./target/debug/nsh-mermaid-cli render --help | grep -q -- "--scale"
+          ./target/debug/bmerman --help | tee /dev/stderr | grep -q -- "--format"
+          ./target/debug/bmerman render --help | grep -q -- "--scale"
       - name: Convert to SVG, PNG and terminal text
         run: |
           set -euo pipefail
           work=$(mktemp -d)
           printf 'flowchart LR\n  开始 --> 结束\n' > "$work/in.mmd"
-          ./target/debug/nsh-mermaid-cli render "$work/in.mmd" -o "$work/out.svg"
-          ./target/debug/nsh-mermaid-cli render "$work/in.mmd" -o "$work/out.png" --scale 2
-          ./target/debug/nsh-mermaid-cli render "$work/in.mmd" --format unicode
-          ./target/debug/nsh-mermaid-cli render - --format svg < "$work/in.mmd" | head -c 4 | grep -q "<svg"
+          ./target/debug/bmerman render "$work/in.mmd" -o "$work/out.svg"
+          ./target/debug/bmerman render "$work/in.mmd" -o "$work/out.png" --scale 2
+          ./target/debug/bmerman render "$work/in.mmd" --format unicode
+          ./target/debug/bmerman render - --format svg < "$work/in.mmd" | head -c 4 | grep -q "<svg"
           test -s "$work/out.svg"
           test -s "$work/out.png"
       - name: Worker answers every line
         run: |
           set -euo pipefail
-          replies=$(printf '%s\n' '{"id":1,"code":"flowchart LR\nA-->B"}' '{"id":2,"code":"flowchart LR\nB-->C"}' | ./target/debug/nsh-mermaid-cli --worker)
+          replies=$(printf '%s\n' '{"id":1,"code":"flowchart LR\nA-->B"}' '{"id":2,"code":"flowchart LR\nB-->C"}' | ./target/debug/bmerman --worker)
           echo "$replies" | grep -c '"ok":true' | grep -qx 2
 
   consume:
@@ -173,13 +173,13 @@ jobs:
           edition = "2024"
 
           [dependencies]
-          nsh-mermaid = { path = "$GITHUB_WORKSPACE", default-features = false, features = ["fast"] }
+          beautiful-merman = { path = "$GITHUB_WORKSPACE", default-features = false, features = ["fast"] }
           TOML
           cat > "$work/src/main.rs" <<'RS'
           fn main() {
-              let diagram = nsh_mermaid::render_mermaid(
+              let diagram = beautiful_merman::render_mermaid(
                   "flowchart LR\n  A --> B",
-                  &nsh_mermaid::RenderOptions::default(),
+                  &beautiful_merman::RenderOptions::default(),
               )
               .expect("renders");
               assert!(diagram.svg().starts_with("<svg"));
@@ -222,19 +222,19 @@ jobs:
           cache-dependency-path: adapters/mygo/go.sum
       - name: Check standalone worker dependencies
         run: |
-          cargo tree --locked -p nsh-mermaid-worker -e normal --prefix none --format '{p} {f}' > worker-deps.txt
+          cargo tree --locked -p beautiful-merman-worker -e normal --prefix none --format '{p} {f}' > worker-deps.txt
           grep -E '^merman .*all-diagrams(,| |$)' worker-deps.txt
           if grep -E '^merman-ascii ' worker-deps.txt; then
             echo "::error::Standalone worker includes the terminal renderer"
             exit 1
           fi
-      - run: cargo test --locked -p nsh-mermaid-worker
+      - run: cargo test --locked -p beautiful-merman-worker
       - name: Measure embedded worker
         run: |
-          cargo build --locked --profile embedded -p nsh-mermaid-worker
-          bytes=$(wc -c < target/embedded/nsh-mermaid-worker-embedded)
+          cargo build --locked --profile embedded -p beautiful-merman-worker
+          bytes=$(wc -c < target/embedded/beautiful-merman-worker-embedded)
           echo "macOS embedded worker ($RUNNER_ARCH) — $bytes bytes" >> "$GITHUB_STEP_SUMMARY"
       - run: |
-          export NSH_MERMAID_WORKER="$PWD/target/embedded/nsh-mermaid-worker-embedded"
+          export BEAUTIFUL_MERMAN_WORKER="$PWD/target/embedded/beautiful-merman-worker-embedded"
           (cd sdk/go && go test -race ./...)
           (cd adapters/mygo && go test -race ./...)
