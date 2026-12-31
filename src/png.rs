@@ -110,16 +110,59 @@ impl PngOptions {
 }
 
 /// System fonts are loaded once per process: loading them per diagram would dominate the cost.
-fn system_fonts() -> &'static Arc<usvg::fontdb::Database> {
+fn add_platform_fonts(db: &mut usvg::fontdb::Database) {
+    use fonttide::{Catalog, FontRegistry, LocatedClusterQuery, NoopCheckpoint, PlatformCatalog};
+    // Native discovery can find installed fallback faces outside fontdb's scanned roots.
+    // Only open local paths, once per process. Keep fontdb's inventory if the service is unavailable.
+    let Ok(platform) = PlatformCatalog::open(&NoopCheckpoint) else {
+        return;
+    };
+    let Ok(catalog) = Catalog::builder()
+        .with_platform(platform)
+        .build(&NoopCheckpoint)
+    else {
+        return;
+    };
+    let registry = FontRegistry::new(catalog);
+    let mut paths: std::collections::HashSet<_> = db
+        .faces()
+        .filter_map(|f| match &f.source {
+            usvg::fontdb::Source::File(path) => Some(path.clone()),
+            _ => None,
+        })
+        .collect();
+    for sample in ["中", "繁", "あ", "한", "ع", "अ", "ก"] {
+        if let Ok(Some(face)) =
+            registry.locate_fallback(&LocatedClusterQuery::new(sample), &NoopCheckpoint)
+            && let Some(path) = face.provenance().path()
+            && paths.insert(path.to_owned())
+        {
+            let _ = db.load_font_file(path);
+        }
+    }
+}
+
+pub(crate) fn system_fonts() -> &'static Arc<usvg::fontdb::Database> {
     static DB: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
     DB.get_or_init(|| {
         let mut db = usvg::fontdb::Database::new();
         db.load_system_fonts();
+        add_platform_fonts(&mut db);
+        // macOS LastResort maps entire Unicode ranges to placeholder symbols.
+        // It can mask missing glyphs and preempt a real user-supplied fallback.
+        let placeholders: Vec<_> = db
+            .faces()
+            .filter(|face| face.post_script_name.eq_ignore_ascii_case("LastResort"))
+            .map(|face| face.id)
+            .collect();
+        for id in placeholders {
+            db.remove_face(id);
+        }
         Arc::new(db)
     })
 }
 
-fn font_resolver() -> &'static FontdbResolver {
+pub(crate) fn font_resolver() -> &'static FontdbResolver {
     static FONTS: OnceLock<FontdbResolver> = OnceLock::new();
     FONTS.get_or_init(|| FontdbResolver::new(|| Arc::clone(system_fonts())))
 }
@@ -136,9 +179,19 @@ fn database(options: &PngOptions) -> Result<Option<usvg::fontdb::Database>, PngE
             path: path.clone(),
             message: err.to_string(),
         })?;
-        db.load_font_data(bytes);
+        if !load_font_bytes(&mut db, bytes) {
+            return Err(PngError::FontFile {
+                path: path.clone(),
+                message: "no usable font faces".into(),
+            });
+        }
     }
     Ok(Some(db))
+}
+
+pub(crate) fn load_font_bytes(db: &mut usvg::fontdb::Database, bytes: Vec<u8>) -> bool {
+    !db.load_font_source(usvg::fontdb::Source::Binary(Arc::new(bytes)))
+        .is_empty()
 }
 
 /// One `font-family` declaration up to its CSS terminator, with `&quot;` / `&apos;` decoded.
@@ -217,7 +270,7 @@ fn requested_font_stacks(svg: &str) -> Vec<Vec<String>> {
     stacks
 }
 
-fn svg_uses_css_variables(svg: &str) -> bool {
+pub(crate) fn svg_uses_css_variables(svg: &str) -> bool {
     use quick_xml::Reader;
     use quick_xml::events::Event;
 
