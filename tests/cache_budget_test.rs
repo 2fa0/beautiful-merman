@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use nsh_mermaid::{
+use beautiful_merman::{
     CACHE_MAX_BYTES, RenderOptions, RenderedDiagram, clear_render_cache, render_cache_bytes,
     render_cache_len, render_mermaid, render_mermaid_shared,
 };

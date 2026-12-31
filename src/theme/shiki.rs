@@ -287,7 +287,7 @@ pub fn from_shiki_theme(theme: &ShikiTheme) -> DiagramColors {
 /// ```no_run
 /// # fn main() {
 /// let json = std::fs::read_to_string("theme.json").expect("theme file");
-/// let colors = nsh_mermaid::from_shiki_theme_json(&json).expect("valid theme");
+/// let colors = beautiful_merman::from_shiki_theme_json(&json).expect("valid theme");
 /// # let _ = colors;
 /// # }
 /// ```

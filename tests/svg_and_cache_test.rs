@@ -1,11 +1,11 @@
 //! SVG post-processing, Base64 encoding, option-aware LRU cache, and error handling tests.
 
-use nsh_mermaid::engine as legacy_engine;
-use nsh_mermaid::svg::{
+use beautiful_merman::engine as legacy_engine;
+use beautiful_merman::svg::{
     SvgViewBox, apply_svg_canvas, encode_base64, encode_svg_data_uri, extract_svg_dimensions,
     extract_svg_viewbox,
 };
-use nsh_mermaid::{
+use beautiful_merman::{
     CACHE_CAPACITY, DiagramColors, MermaidTheme, RenderError, RenderOptions, render_cache_len,
     render_mermaid, render_mermaid_svg, render_mermaid_uncached,
 };
@@ -327,7 +327,7 @@ fn opaque_canvas_uses_css_colors_and_falls_back_for_source_presets() {
 #[test]
 fn mode_switches_do_not_share_cache_entries() {
     let _guard = cache_test_lock();
-    nsh_mermaid::clear_render_cache();
+    beautiful_merman::clear_render_cache();
     let source = "xychart-beta\n  x-axis [a, b]\n  bar [1, 2]";
     let base = RenderOptions::with_theme(MermaidTheme::TokyoNight);
 
@@ -352,7 +352,7 @@ fn mode_switches_do_not_share_cache_entries() {
     let resolved = render_mermaid(source, &base).expect("resolved render");
     let css = render_mermaid(
         source,
-        &base.clone().color_mode(nsh_mermaid::SvgColorMode::CssVars),
+        &base.clone().color_mode(beautiful_merman::SvgColorMode::CssVars),
     )
     .expect("css-vars render");
     assert!(css.svg().contains("var(--"));
@@ -373,5 +373,5 @@ fn mode_switches_do_not_share_cache_entries() {
             .svg(),
         interactive.svg()
     );
-    nsh_mermaid::clear_render_cache();
+    beautiful_merman::clear_render_cache();
 }

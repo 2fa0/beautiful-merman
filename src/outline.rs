@@ -10,7 +10,7 @@
 //! longer depends on the fonts it happens to ship.
 //!
 //! ```
-//! use nsh_mermaid::{MermaidTheme, RenderOptions, render_mermaid};
+//! use beautiful_merman::{MermaidTheme, RenderOptions, render_mermaid};
 //!
 //! let diagram = render_mermaid(
 //!     "flowchart LR\n  A[输入] --> B[渲染]",

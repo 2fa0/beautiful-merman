@@ -5,8 +5,8 @@
 //! defaults on the Tokyo Night pair and prevent those stock palettes from
 //! leaking back into the generated SVG.
 
-use nsh_mermaid::theme::directive::inject_theme_directive;
-use nsh_mermaid::{MermaidTheme, RenderOptions, render_mermaid_uncached};
+use beautiful_merman::theme::directive::inject_theme_directive;
+use beautiful_merman::{MermaidTheme, RenderOptions, render_mermaid_uncached};
 
 fn render(theme: MermaidTheme, source: &str) -> String {
     render_mermaid_uncached(source, &RenderOptions::with_theme(theme).transparent(true))

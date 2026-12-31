@@ -6,7 +6,7 @@
 //! padding all match what the component draws.
 //!
 //! ```
-//! use nsh_mermaid::{MermaidTheme, RenderOptions, render_mermaid};
+//! use beautiful_merman::{MermaidTheme, RenderOptions, render_mermaid};
 //!
 //! let diagram = render_mermaid(
 //!     "flowchart LR\n  A[Input] --> B[Done]",

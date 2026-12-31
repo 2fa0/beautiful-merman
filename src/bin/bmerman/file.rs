@@ -3,7 +3,7 @@
 use std::io::{self, Read, Write};
 use std::path::Path;
 
-use nsh_mermaid::{
+use beautiful_merman::{
     AsciiRenderOptions, ColorMode, DEFAULT_MAX_SOURCE_BYTES, DiagramColors, MermaidTheme,
     RenderError, RenderOptionOverrides, RenderOptions, SvgColorMode, from_shiki_theme_json,
     render_mermaid, render_mermaid_ascii,
@@ -23,7 +23,7 @@ pub fn run(args: &RenderArgs) -> Result<(), String> {
     }
 
     let bytes = match args.format {
-        Format::Mdlb => nsh_mermaid::render_draw_list_binary(&source, &options(args)?)
+        Format::Mdlb => beautiful_merman::render_draw_list_binary(&source, &options(args)?)
             .map_err(|err| render_error(err, args))?,
         Format::Svg => {
             let opts = options(args)?;
@@ -172,7 +172,7 @@ fn render_error(err: RenderError, args: &RenderArgs) -> String {
         }
         _ => false,
     };
-    if can_raise_limit && args.budget == nsh_mermaid::RenderBudget::Default {
+    if can_raise_limit && args.budget == beautiful_merman::RenderBudget::Default {
         format!("{err}\nfor larger trusted diagrams, try `--budget confirmed`")
     } else {
         err.to_string()
@@ -181,18 +181,18 @@ fn render_error(err: RenderError, args: &RenderArgs) -> String {
 
 /// The diagram's SVG with its labels drawn as paths.
 #[cfg(feature = "png")]
-fn outline_svg(diagram: &nsh_mermaid::RenderedDiagram) -> Result<String, String> {
+fn outline_svg(diagram: &beautiful_merman::RenderedDiagram) -> Result<String, String> {
     diagram.to_outlined_svg().map_err(|err| err.to_string())
 }
 
 #[cfg(not(feature = "png"))]
-fn outline_svg(_diagram: &nsh_mermaid::RenderedDiagram) -> Result<String, String> {
+fn outline_svg(_diagram: &beautiful_merman::RenderedDiagram) -> Result<String, String> {
     Err("this build cannot outline text: rebuild with `--features cli,png`".to_string())
 }
 
 #[cfg(feature = "png")]
 fn render_png(args: &RenderArgs, source: &str) -> Result<Vec<u8>, String> {
-    use nsh_mermaid::PngOptions;
+    use beautiful_merman::PngOptions;
 
     let diagram = render_mermaid(source, &options(args)?).map_err(|err| render_error(err, args))?;
     let png = PngOptions {
@@ -203,7 +203,7 @@ fn render_png(args: &RenderArgs, source: &str) -> Result<Vec<u8>, String> {
     let missing = diagram.missing_font_families(&png);
     if !missing.is_empty() {
         eprintln!(
-            "nsh-mermaid-cli: no installed font for {}; the PNG uses fallback faces (pass --font-file to add one)",
+            "bmerman: no installed font for {}; the PNG uses fallback faces (pass --font-file to add one)",
             missing
                 .iter()
                 .map(|family| format!("`{family}`"))
@@ -368,7 +368,7 @@ mod tests {
 
     #[test]
     fn a_failed_write_leaves_no_file_behind() {
-        let dir = std::env::temp_dir().join(format!("nsh-mermaid-partial-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("beautiful-merman-partial-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temp dir");
 

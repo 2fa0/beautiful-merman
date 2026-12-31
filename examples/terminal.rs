@@ -7,7 +7,7 @@
 
 use std::process::ExitCode;
 
-use nsh_mermaid::{AsciiRenderOptions, MermaidTheme, render_mermaid_ascii};
+use beautiful_merman::{AsciiRenderOptions, MermaidTheme, render_mermaid_ascii};
 
 fn main() -> ExitCode {
     let use_ascii = std::env::args().any(|arg| arg == "--ascii");

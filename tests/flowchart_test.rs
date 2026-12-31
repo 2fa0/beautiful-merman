@@ -2,7 +2,7 @@
 //! Covers directions, all 12 node shapes, edge styles, subgraphs, inline styles, multiline labels,
 //! XML entity decoding, YAML frontmatter, and layout spacing.
 
-use nsh_mermaid::{
+use beautiful_merman::{
     MermaidTheme, RenderOptions, decode_xml_entities, render_mermaid_svg_uncached,
     render_mermaid_uncached,
 };

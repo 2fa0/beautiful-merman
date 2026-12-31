@@ -5,7 +5,7 @@
 //! purpose (a card has a transparent canvas, a file has a background); the README table states
 //! them, and these tests keep the Rust side from drifting away from that table.
 
-use nsh_mermaid::{
+use beautiful_merman::{
     AsciiRenderOptions, ColorMode, DiagramColors, MermaidTheme, RenderOptionOverrides,
     RenderOptions, SvgColorMode, render_mermaid, render_mermaid_ascii,
 };

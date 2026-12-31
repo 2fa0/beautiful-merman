@@ -3,7 +3,7 @@
 
 #![cfg(feature = "png")]
 
-use nsh_mermaid::{
+use beautiful_merman::{
     MermaidTheme, OutlineError, OutlineOptions, RenderOptions, RenderedDiagram, SvgColorMode,
     render_mermaid_uncached,
 };
@@ -34,10 +34,10 @@ fn readable_non_font_is_rejected_by_both_exports() {
         d.to_outlined_svg_with(&opts),
         Err(OutlineError::FontFile { .. })
     ));
-    let opts = nsh_mermaid::PngOptions::default().with_font_files([file]);
+    let opts = beautiful_merman::PngOptions::default().with_font_files([file]);
     assert!(matches!(
         d.to_png_with(1.0, &opts),
-        Err(nsh_mermaid::PngError::FontFile { .. })
+        Err(beautiful_merman::PngError::FontFile { .. })
     ));
 }
 
@@ -202,14 +202,14 @@ fn a_diagram_with_css_variables_is_refused() {
 
 #[test]
 fn a_missing_font_file_is_reported_with_its_path() {
-    let options = OutlineOptions::default().with_font_files(["/nonexistent/nsh-mermaid-test.ttf"]);
+    let options = OutlineOptions::default().with_font_files(["/nonexistent/beautiful-merman-test.ttf"]);
     let diagram = render(CHINESE);
 
     match diagram.to_outlined_svg_with(&options) {
         Err(OutlineError::FontFile { path, .. }) => {
             assert_eq!(
                 path,
-                std::path::Path::new("/nonexistent/nsh-mermaid-test.ttf")
+                std::path::Path::new("/nonexistent/beautiful-merman-test.ttf")
             );
         }
         other => panic!("expected a font file error, got {other:?}"),

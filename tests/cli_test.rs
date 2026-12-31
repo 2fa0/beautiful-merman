@@ -14,7 +14,7 @@ struct TempDir(PathBuf);
 impl TempDir {
     fn new(tag: &str) -> Self {
         let dir =
-            std::env::temp_dir().join(format!("nsh-mermaid-cli-{}-{tag}", std::process::id()));
+            std::env::temp_dir().join(format!("bmerman-{}-{tag}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temporary directory");
         Self(dir)
@@ -38,7 +38,7 @@ impl Drop for TempDir {
 }
 
 fn cli() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_nsh-mermaid-cli"))
+    Command::new(env!("CARGO_BIN_EXE_bmerman"))
 }
 
 fn run(args: &[&str]) -> Output {
@@ -46,7 +46,7 @@ fn run(args: &[&str]) -> Output {
         .args(args)
         .stdin(Stdio::null())
         .output()
-        .expect("run nsh-mermaid-cli")
+        .expect("run bmerman")
 }
 
 fn run_with_input(args: &[&str], input: &str) -> Output {
@@ -56,7 +56,7 @@ fn run_with_input(args: &[&str], input: &str) -> Output {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("spawn nsh-mermaid-cli");
+        .expect("spawn bmerman");
     // The write's `stdin` handle is dropped at once, closing the pipe to end one-shot mode.
     child
         .stdin
@@ -1263,7 +1263,7 @@ fn mdlb_cli_and_worker_match() {
         json["dataUri"],
         format!(
             "data:application/octet-stream;base64,{}",
-            nsh_mermaid::svg::encode_base64(&file.stdout)
+            beautiful_merman::svg::encode_base64(&file.stdout)
         )
     );
 }

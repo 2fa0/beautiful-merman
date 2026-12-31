@@ -1,4 +1,4 @@
-use nsh_mermaid::*;
+use beautiful_merman::*;
 #[test]
 fn draw_list_roundtrip() {
     let code = "flowchart LR\n A[Hello] --> B[World]";

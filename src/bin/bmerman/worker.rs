@@ -2,7 +2,7 @@
 
 // The private package uses distinct target names to avoid workspace output collisions.
 #[cfg(standalone_worker)]
-extern crate nsh_mermaid_embedded as nsh_mermaid;
+extern crate beautiful_merman_embedded as beautiful_merman;
 
 #[allow(dead_code)] // Shared budgets and deadlines, without the file command parser.
 mod args;
@@ -15,7 +15,7 @@ fn main() -> std::io::Result<()> {
         return Ok(());
     }
     if !std::env::args_os().skip(1).eq(["--worker"]) {
-        eprintln!("usage: nsh-mermaid-worker --worker | --capabilities");
+        eprintln!("usage: beautiful-merman-worker --worker | --capabilities");
         std::process::exit(2);
     }
     match protocol::run_worker() {

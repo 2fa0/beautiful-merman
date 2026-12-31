@@ -1,6 +1,6 @@
 //! Tests for ASCII / Unicode terminal rendering and ANSI / HTML colorization.
 
-use nsh_mermaid::{
+use beautiful_merman::{
     AsciiRenderOptions, ColorMode, DiagramColors, MermaidTheme, RenderError,
     diagram_colors_to_ascii_theme, render_mermaid_ascii,
 };
@@ -346,7 +346,7 @@ fn standard_samples_route_edges_orthogonally() {
     for (name, source) in samples {
         let output = render_mermaid_ascii(source, &AsciiRenderOptions::default())
             .unwrap_or_else(|err| panic!("{name} should render: {err}"));
-        nsh_mermaid::ascii::validate::assert_no_diagonals(&output, name);
+        beautiful_merman::ascii::validate::assert_no_diagonals(&output, name);
     }
 }
 
@@ -389,7 +389,7 @@ fn terminal_grouped_bars_keep_each_category_to_its_own_rows() {
 
 #[test]
 fn terminal_limits_cover_merman_and_native_charts() {
-    use nsh_mermaid::{OperationControl, render_mermaid_ascii_controlled};
+    use beautiful_merman::{OperationControl, render_mermaid_ascii_controlled};
     for source in ["flowchart LR\n A-->B", "xychart-beta\n bar [2,3]"] {
         let mut options = AsciiRenderOptions::default();
         let control = OperationControl::new();
@@ -446,9 +446,9 @@ fn large_terminal_budgets_reach_the_syntax_after_the_default_edge_limit() {
     // Stop during parsing so the independent ASCII layout budget cannot mask the result.
     let source = format!("flowchart LR\n{} A[unclosed", " A --> B\n".repeat(1001));
     for (budget, limited) in [
-        (nsh_mermaid::RenderBudget::Default, true),
-        (nsh_mermaid::RenderBudget::Confirmed, false),
-        (nsh_mermaid::RenderBudget::Offline, false),
+        (beautiful_merman::RenderBudget::Default, true),
+        (beautiful_merman::RenderBudget::Confirmed, false),
+        (beautiful_merman::RenderBudget::Offline, false),
     ] {
         let options = AsciiRenderOptions::default().limits(budget.limits());
         let error = render_mermaid_ascii(&source, &options).unwrap_err();

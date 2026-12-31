@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use nsh_mermaid::{EdgeCurve, FlowchartLayout, MermaidTheme, RenderBudget, RenderLimits};
+use beautiful_merman::{EdgeCurve, FlowchartLayout, MermaidTheme, RenderBudget, RenderLimits};
 
 pub fn parse_budget(value: &str) -> Result<RenderBudget, String> {
     match value {
@@ -34,11 +34,11 @@ pub fn limits(budget: RenderBudget) -> RenderLimits {
 pub const RENDER_TIMEOUT: Duration = Duration::from_secs(30);
 
 // Outlining and viewport normalization run after the engine's size check.
-pub fn check_export_size(svg: &str, limits: &RenderLimits) -> Result<(), nsh_mermaid::RenderError> {
+pub fn check_export_size(svg: &str, limits: &RenderLimits) -> Result<(), beautiful_merman::RenderError> {
     if let Some(limit) = limits.max_svg_bytes
         && svg.len() > limit
     {
-        return Err(nsh_mermaid::RenderError::OutputTooLarge {
+        return Err(beautiful_merman::RenderError::OutputTooLarge {
             bytes: svg.len(),
             limit,
         });
@@ -80,20 +80,20 @@ pub fn usage() -> String {
         ""
     };
     let png_example = if png {
-        "  nsh-mermaid-cli render diagram.mmd -o diagram.png --scale 2 --theme tokyo-night\n"
+        "  bmerman render diagram.mmd -o diagram.png --scale 2 --theme tokyo-night\n"
     } else {
         ""
     };
     let transparent = if png { " (SVG and PNG)" } else { "" };
     format!(
-        "nsh-mermaid-cli — Mermaid to {kind} text, without a browser
+        "bmerman — Mermaid to {kind} text, without a browser
 
 usage:
-  nsh-mermaid-cli                       one JSON request on stdin
-  nsh-mermaid-cli --capabilities        Print JSON protocol capabilities
-  nsh-mermaid-cli --worker              NDJSON requests, one reply per line
-  nsh-mermaid-cli render <input|-> [options]
-  nsh-mermaid-cli --version | -h
+  bmerman                       one JSON request on stdin
+  bmerman --capabilities        Print JSON protocol capabilities
+  bmerman --worker              NDJSON requests, one reply per line
+  bmerman render <input|-> [options]
+  bmerman --version | -h
 
 render:
   <input>                  a Mermaid source file (.mmd), or `-` for stdin
@@ -125,10 +125,10 @@ render:
 {png_font}  -h, --help               show this help
 
 examples:
-  echo '{{\"code\":\"flowchart LR\\nA-->B\"}}' | nsh-mermaid-cli
-  nsh-mermaid-cli render diagram.mmd -o diagram.svg
-  nsh-mermaid-cli render - --format svg < diagram.mmd > diagram.svg
-  nsh-mermaid-cli render diagram.mmd --format unicode
+  echo '{{\"code\":\"flowchart LR\\nA-->B\"}}' | bmerman
+  bmerman render diagram.mmd -o diagram.svg
+  bmerman render - --format svg < diagram.mmd > diagram.svg
+  bmerman render diagram.mmd --format unicode
 {png_example}
 exit codes: 0 success, 1 render or I/O failure, 2 usage error
 "
@@ -256,7 +256,7 @@ pub struct RenderArgs {
     /// Flowchart layout engine (`--layout`).
     pub layout: FlowchartLayout,
     /// Flowchart edge curve (`--curve`).
-    pub compatibility: nsh_mermaid::CompatibilityPolicy,
+    pub compatibility: beautiful_merman::CompatibilityPolicy,
     pub curve: Option<EdgeCurve>,
     /// Horizontal spacing between sibling nodes (`--node-spacing`).
     pub node_spacing: Option<f32>,
@@ -759,7 +759,7 @@ fn parse_nonneg_f32(raw: &str, flag: &str) -> Result<f32, String> {
 
 /// Accepts `#rrggbb`, `#rgb` or the bare digits: the same colors the theme API takes.
 fn parse_hex_argument(raw: &str, flag: &str) -> Result<String, String> {
-    let normalized = nsh_mermaid::theme::color::normalize_hex(raw)
+    let normalized = beautiful_merman::theme::color::normalize_hex(raw)
         .ok_or_else(|| format!("`{flag}` needs a hex color such as #1a1b26, not `{raw}`"))?;
     Ok(normalized)
 }
@@ -789,13 +789,13 @@ const KNOWN_THEMES: &str = "default, dark, forest, neutral, base, zinc-light, zi
 
 /// Usage errors: the command line itself is wrong.
 pub fn fail_usage(message: &str) -> ! {
-    eprintln!("nsh-mermaid-cli: {message}");
+    eprintln!("bmerman: {message}");
     std::process::exit(2);
 }
 
 /// Render and I/O failures: the command line was fine, the work was not.
 pub fn fail_run(message: &str) -> ! {
-    eprintln!("nsh-mermaid-cli: {message}");
+    eprintln!("bmerman: {message}");
     std::process::exit(1);
 }
 

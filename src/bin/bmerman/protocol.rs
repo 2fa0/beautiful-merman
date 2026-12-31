@@ -5,9 +5,9 @@
 use std::io::{self, BufRead, Read, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use nsh_mermaid::diagnostic::resolve_failure_diagnostic;
-use nsh_mermaid::engine::{RenderFailure, render_mermaid_shared_controlled_diagnosed};
-use nsh_mermaid::{
+use beautiful_merman::diagnostic::resolve_failure_diagnostic;
+use beautiful_merman::engine::{RenderFailure, render_mermaid_shared_controlled_diagnosed};
+use beautiful_merman::{
     EdgeCurve, FlowchartLayout, MermaidTheme, OperationControl, RenderError, RenderOptionOverrides,
     RenderOptions, SvgColorMode, from_shiki_theme_json,
 };
@@ -133,14 +133,14 @@ pub struct RenderResponseJson {
 impl RenderResponseJson {
     fn success(
         id: Option<Box<RawValue>>,
-        diagram: &nsh_mermaid::RenderedDiagram,
+        diagram: &beautiful_merman::RenderedDiagram,
         raw: bool,
         svg: &str,
     ) -> Self {
         Self {
             id,
             ok: true,
-            data_uri: (!raw).then(|| nsh_mermaid::svg::encode_svg_data_uri(svg)),
+            data_uri: (!raw).then(|| beautiful_merman::svg::encode_svg_data_uri(svg)),
             svg: raw.then(|| svg.to_owned()),
             width: Some(diagram.width()),
             height: Some(diagram.height()),
@@ -469,7 +469,7 @@ fn process_request(mut req: RenderRequestJson, control: &OperationControl) -> Re
                     None,
                 );
             }
-            return match nsh_mermaid::engine::render_draw_list_binary_controlled_diagnosed(
+            return match beautiful_merman::engine::render_draw_list_binary_controlled_diagnosed(
                 &req.code, &options, control,
             ) {
                 Ok(bytes) => RenderResponseJson {
@@ -478,7 +478,7 @@ fn process_request(mut req: RenderRequestJson, control: &OperationControl) -> Re
                     svg: None,
                     data_uri: Some(format!(
                         "data:application/octet-stream;base64,{}",
-                        nsh_mermaid::svg::encode_base64(&bytes)
+                        beautiful_merman::svg::encode_base64(&bytes)
                     )),
                     width: None,
                     height: None,
@@ -567,7 +567,7 @@ fn process_request(mut req: RenderRequestJson, control: &OperationControl) -> Re
             };
             let fixed;
             let svg = if matches!(req.svg_profile.as_deref(), Some("native" | "portable")) {
-                fixed = nsh_mermaid::svg::native_viewport(svg);
+                fixed = beautiful_merman::svg::native_viewport(svg);
                 &fixed
             } else {
                 svg
@@ -597,12 +597,12 @@ fn process_request(mut req: RenderRequestJson, control: &OperationControl) -> Re
 
 /// The rendered diagram with its labels drawn as paths.
 #[cfg(feature = "png")]
-fn outline_diagram(diagram: &nsh_mermaid::RenderedDiagram) -> Result<String, String> {
+fn outline_diagram(diagram: &beautiful_merman::RenderedDiagram) -> Result<String, String> {
     diagram.to_outlined_svg().map_err(|err| err.to_string())
 }
 
 #[cfg(not(feature = "png"))]
-fn outline_diagram(_diagram: &nsh_mermaid::RenderedDiagram) -> Result<String, String> {
+fn outline_diagram(_diagram: &beautiful_merman::RenderedDiagram) -> Result<String, String> {
     Err("this build cannot outline text: rebuild with `--features cli,png`".to_string())
 }
 
@@ -794,7 +794,7 @@ mod tests {
             .svg
             .as_deref()
             .unwrap_or_else(|| panic!("expected outlined SVG response, got: {resp:?}"));
-        let mut limits = super::super::args::limits(nsh_mermaid::RenderBudget::Default);
+        let mut limits = super::super::args::limits(beautiful_merman::RenderBudget::Default);
         limits.max_svg_bytes = Some(svg.len());
         assert!(super::super::args::check_export_size(svg, &limits).is_ok());
         limits.max_svg_bytes = Some(svg.len() - 1);

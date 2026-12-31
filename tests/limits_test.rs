@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use nsh_mermaid::{
+use beautiful_merman::{
     DEFAULT_MAX_SOURCE_BYTES, DEFAULT_MAX_SVG_BYTES, OperationControl, RenderError, RenderLimits,
     RenderOptions, clear_render_cache, render_cache_len, render_mermaid, render_mermaid_uncached,
     render_mermaid_uncached_controlled,
@@ -169,7 +169,7 @@ fn the_node_ceiling_refuses_a_diagram_with_too_many_nodes() {
     assert!(rendered.svg().contains("class=\"node"));
     let strict = RenderOptions::default().max_nodes(Some(2));
     assert!(matches!(
-        nsh_mermaid::cached_mermaid(source, &strict),
+        beautiful_merman::cached_mermaid(source, &strict),
         Err(RenderError::TooLarge(_))
     ));
     assert!(matches!(
@@ -366,7 +366,7 @@ fn cache_and_scheduler_do_not_bypass_strict_edge_budget() {
     assert!(rendered.svg().starts_with("<svg"));
 
     assert!(
-        nsh_mermaid::cached_mermaid(source, &strict)
+        beautiful_merman::cached_mermaid(source, &strict)
             .expect("cache lookup ok")
             .is_none(),
         "strict max_edges must not reuse loose max_edges cache entry"
@@ -376,11 +376,11 @@ fn cache_and_scheduler_do_not_bypass_strict_edge_budget() {
         Err(RenderError::TooLarge(_))
     ));
 
-    let sched = nsh_mermaid::scheduler();
+    let sched = beautiful_merman::scheduler();
     let mut sub_strict = sched.schedule(source.to_string(), strict.clone(), false);
     let mut sub_loose = sched.schedule(source.to_string(), loose.clone(), false);
 
-    let poll_sub = |sub: &mut nsh_mermaid::RenderSubscription| -> nsh_mermaid::ScheduledOutcome {
+    let poll_sub = |sub: &mut beautiful_merman::RenderSubscription| -> beautiful_merman::ScheduledOutcome {
         use std::future::Future;
         use std::pin::Pin;
         use std::task::{Context, Poll, Waker};

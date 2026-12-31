@@ -3,7 +3,7 @@
 //! The function below mirrors that block verbatim. If the example loses an import (it used to
 //! miss `MermaidTheme`), this file stops compiling — the snippet is meant to be copied on its own.
 
-use nsh_mermaid::{
+use beautiful_merman::{
     DiagramColors, MermaidTheme, RenderOptions, SvgColorMode, from_shiki_theme_json,
 };
 

@@ -2,7 +2,7 @@
 //! (Sequence, State, Class, ER, XYChart, Pie, Gantt, GitGraph, Mindmap, QuadrantChart)
 //! plus full 15-theme matrix coverage.
 
-use nsh_mermaid::{
+use beautiful_merman::{
     DiagramType, MermaidTheme, RenderBudget, RenderError, RenderOptions, RenderedDiagram,
     detect_diagram_type, render_mermaid_uncached,
 };
@@ -191,7 +191,7 @@ fn renders_additional_merman_diagram_families() {
         ),
         (
             "mindmap",
-            "mindmap\n  root((nsh-mermaid))\n    Themes\n      Mono\n      Enriched\n    Engine\n      Merman",
+            "mindmap\n  root((beautiful-merman))\n    Themes\n      Mono\n      Enriched\n    Engine\n      Merman",
         ),
     ];
 

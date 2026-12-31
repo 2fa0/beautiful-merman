@@ -1,18 +1,18 @@
 # Build this package separately so Cargo does not unify merman/ascii with the CLI.
 [package]
-name = "nsh-mermaid-worker"
+name = "beautiful-merman-worker"
 version.workspace = true
 edition = "2024"
 publish = false
 
 [lib]
-name = "nsh_mermaid_embedded"
+name = "beautiful_merman_embedded"
 path = "../src/lib.rs"
 doctest = false
 
 [[bin]]
-name = "nsh-mermaid-worker-embedded"
-path = "../src/bin/nsh-mermaid-cli/worker.rs"
+name = "beautiful-merman-worker-embedded"
+path = "../src/bin/bmerman/worker.rs"
 
 [features]
 default = ["fast"]

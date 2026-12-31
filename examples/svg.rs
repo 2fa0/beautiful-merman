@@ -8,7 +8,7 @@
 
 use std::process::ExitCode;
 
-use nsh_mermaid::{MermaidTheme, RenderOptions, render_mermaid};
+use beautiful_merman::{MermaidTheme, RenderOptions, render_mermaid};
 
 fn main() -> ExitCode {
     let path = std::env::args()

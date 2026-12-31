@@ -3,9 +3,9 @@
 
 use std::collections::HashMap;
 
-use nsh_mermaid::theme::color::{normalize_hex, parse_hex_rgb};
-use nsh_mermaid::theme::directive::inject_theme_directive;
-use nsh_mermaid::{
+use beautiful_merman::theme::color::{normalize_hex, parse_hex_rgb};
+use beautiful_merman::theme::directive::inject_theme_directive;
+use beautiful_merman::{
     DiagramColors, MermaidTheme, RenderOptions, ShikiTheme, ShikiTokenColor, SvgColorMode,
     from_shiki_theme, is_dark_hex, mix_hex, render_mermaid_uncached,
 };
@@ -518,7 +518,7 @@ fn render_options_resolve_theme_and_headless_auto_defaults_to_tokyo_night_light(
 fn base_color_overrides_preserve_other_preset_colors() {
     let theme = RenderOptions::with_theme(MermaidTheme::TokyoNight);
     let expected = theme.resolved_palette().unwrap();
-    let mut overrides = nsh_mermaid::RenderOptionOverrides::default();
+    let mut overrides = beautiful_merman::RenderOptionOverrides::default();
     overrides.bg = Some(expected.bg.clone());
     overrides.fg = Some(expected.fg.clone());
     assert_eq!(
@@ -535,7 +535,7 @@ fn base_color_overrides_preserve_other_preset_colors() {
 
 #[test]
 fn auto_overrides_inherit_the_palette_after_resolving_appearance() {
-    use nsh_mermaid::RenderOptionOverrides;
+    use beautiful_merman::RenderOptionOverrides;
 
     let light = MermaidTheme::TokyoNightLight.colors().unwrap();
     let mut overrides = RenderOptionOverrides::default();

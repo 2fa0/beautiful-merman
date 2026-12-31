@@ -6,7 +6,7 @@
 
 use std::process::ExitCode;
 
-use nsh_mermaid::{MermaidTheme, PngOptions, RenderOptions, render_mermaid};
+use beautiful_merman::{MermaidTheme, PngOptions, RenderOptions, render_mermaid};
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);

@@ -1,8 +1,8 @@
 //! Tests for custom SVG style overrides (`custom_css`, `stroke_width`, `border_radius`,
 //! `font_size`, `font_weight`, `opacity`), backdrop protection, and cache separation.
 
-use nsh_mermaid::svg::apply_svg_styles;
-use nsh_mermaid::{
+use beautiful_merman::svg::apply_svg_styles;
+use beautiful_merman::{
     MermaidTheme, RenderOptions, SvgStyleOptions, clear_render_cache, render_mermaid,
     render_mermaid_uncached,
 };

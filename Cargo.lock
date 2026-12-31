@@ -199,6 +199,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
+name = "beautiful-merman"
+version = "0.11.0"
+dependencies = [
+ "fonttide",
+ "merman",
+ "nsh-core",
+ "nsh-engine",
+ "nsh-testing",
+ "png",
+ "quick-xml",
+ "resvg",
+ "serde",
+ "serde_json",
+ "svgtypes",
+]
+
+[[package]]
+name = "beautiful-merman-worker"
+version = "0.11.0"
+dependencies = [
+ "merman",
+ "quick-xml",
+ "serde",
+ "serde_json",
+ "svgtypes",
+]
+
+[[package]]
 name = "bindgen"
 version = "0.72.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2552,34 +2580,6 @@ dependencies = [
  "skrifa",
  "syn 2.0.119",
  "wuff",
-]
-
-[[package]]
-name = "nsh-mermaid"
-version = "0.10.0"
-dependencies = [
- "fonttide",
- "merman",
- "nsh-core",
- "nsh-engine",
- "nsh-testing",
- "png",
- "quick-xml",
- "resvg",
- "serde",
- "serde_json",
- "svgtypes",
-]
-
-[[package]]
-name = "nsh-mermaid-worker"
-version = "0.10.0"
-dependencies = [
- "merman",
- "quick-xml",
- "serde",
- "serde_json",
- "svgtypes",
 ]
 
 [[package]]

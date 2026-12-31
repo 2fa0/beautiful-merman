@@ -3,9 +3,9 @@
 
 #![cfg(feature = "png")]
 
-use nsh_mermaid::{MermaidTheme, PngError, RenderOptions, render_mermaid_uncached};
+use beautiful_merman::{MermaidTheme, PngError, RenderOptions, render_mermaid_uncached};
 
-fn render(source: &str, transparent: bool) -> nsh_mermaid::RenderedDiagram {
+fn render(source: &str, transparent: bool) -> beautiful_merman::RenderedDiagram {
     let options = RenderOptions::with_theme(MermaidTheme::ZincLight).transparent(transparent);
     render_mermaid_uncached(source, &options).expect("diagram renders")
 }
@@ -187,7 +187,7 @@ fn a_native_xy_chart_keeps_cjk_labels() {
 #[test]
 fn png_export_refuses_css_variable_output() {
     let options = RenderOptions::with_theme(MermaidTheme::TokyoNight)
-        .color_mode(nsh_mermaid::SvgColorMode::CssVars);
+        .color_mode(beautiful_merman::SvgColorMode::CssVars);
     let diagram = render_mermaid_uncached("xychart-beta\n  x-axis [a, b]\n  bar [1, 2]", &options)
         .expect("diagram renders");
     assert!(diagram.svg().contains("var(--"));

@@ -3,7 +3,7 @@
 //! Each test names the finding it covers, so a failure points back at the audit entry instead of
 //! at an internal helper.
 
-use nsh_mermaid::{
+use beautiful_merman::{
     AsciiRenderOptions, MermaidTheme, RenderOptions, SvgColorMode, render_mermaid_ascii,
     render_mermaid_uncached,
 };
@@ -354,7 +354,7 @@ fn horizontal_tick_labels_remain_separate() {
             .collect();
         assert_eq!(
             labels,
-            nsh_mermaid::xychart::nice_tick_values(min, max),
+            beautiful_merman::xychart::nice_tick_values(min, max),
             "{output}"
         );
     }
@@ -390,7 +390,7 @@ fn extreme_finite_values_keep_every_coordinate_finite() {
 /// -0.1..0.1 and both bars had zero visible height.
 #[test]
 fn constant_small_values_keep_a_visible_bar_height() {
-    use nsh_mermaid::xychart::{XYParseOutcome, layout, parse};
+    use beautiful_merman::xychart::{XYParseOutcome, layout, parse};
 
     for source in [
         "xychart-beta\n  bar [0.00001, 0.00001]",
@@ -401,7 +401,7 @@ fn constant_small_values_keep_a_visible_bar_height() {
             panic!("{source} should parse natively");
         };
         let positioned = layout(&chart);
-        if chart.series[0].kind == nsh_mermaid::xychart::SeriesKind::Bar {
+        if chart.series[0].kind == beautiful_merman::xychart::SeriesKind::Bar {
             assert!(
                 positioned.bars.iter().all(|bar| bar.height > 1.0),
                 "{source}: {:?}",
@@ -451,7 +451,7 @@ fn a_zero_bar_draws_no_cell() {
 /// letting the second header reorient it.
 #[test]
 fn a_second_chart_header_falls_back_instead_of_merging() {
-    use nsh_mermaid::xychart::{XYParseOutcome, parse};
+    use beautiful_merman::xychart::{XYParseOutcome, parse};
 
     assert_eq!(
         parse("xychart-beta\n  bar [1, 2, 3]\nxychart-beta\n  bar [4, 5, 6]"),
@@ -466,7 +466,7 @@ fn a_second_chart_header_falls_back_instead_of_merging() {
 
 #[test]
 fn extreme_axes_preserve_endpoints_and_clip_outliers() {
-    use nsh_mermaid::xychart::{XYParseOutcome, layout, parse};
+    use beautiful_merman::xychart::{XYParseOutcome, layout, parse};
     for orientation in ["", " horizontal"] {
         for data in [
             "y-axis 0 --> 1e-10\nbar [1e308]",

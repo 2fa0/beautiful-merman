@@ -10,7 +10,7 @@
 use std::time::Duration;
 
 use nsh_core::prelude::*;
-use nsh_mermaid::{
+use beautiful_merman::{
     MermaidTheme, MermaidView, MermaidViewProps, RenderOptions, clear_render_cache,
     render_mermaid_uncached,
 };

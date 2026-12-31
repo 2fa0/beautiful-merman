@@ -467,7 +467,7 @@ impl SchedulerInner {
         }
         let inner = Arc::clone(self);
         std::thread::Builder::new()
-            .name(format!("nsh-mermaid-worker-{index}"))
+            .name(format!("beautiful-merman-worker-{index}"))
             .spawn(move || inner.worker_loop())
     }
 

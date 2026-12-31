@@ -1,4 +1,4 @@
-//! `nsh-mermaid-cli`: Mermaid in, SVG / PNG / terminal text out, with no NSH runtime and no
+//! `bmerman`: Mermaid in, SVG / PNG / terminal text out, with no NSH runtime and no
 //! browser. Two ways in — a JSON protocol on stdin for other languages, and a `render`
 //! subcommand for people and shell scripts.
 //!
@@ -28,7 +28,7 @@ fn main() {
             let text = if matches!(command, Command::Help) {
                 args::usage()
             } else {
-                format!("nsh-mermaid-cli {}\n", env!("CARGO_PKG_VERSION"))
+                format!("bmerman {}\n", env!("CARGO_PKG_VERSION"))
             };
             if let Err(message) = file::write_stdout(text.as_bytes()) {
                 args::fail_run(&message);
@@ -64,7 +64,7 @@ mod tests {
     fn the_help_lists_every_mode_and_format() {
         let usage = super::args::usage();
         for needle in [
-            "nsh-mermaid-cli render",
+            "bmerman render",
             "--worker",
             "--format",
             "svg",

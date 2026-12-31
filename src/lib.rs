@@ -4,7 +4,7 @@
 //! # Render SVG
 //!
 //! ```
-//! use nsh_mermaid::{RenderOptions, render_mermaid};
+//! use beautiful_merman::{RenderOptions, render_mermaid};
 //!
 //! let diagram = render_mermaid(
 //!     "flowchart LR\n  A[输入] --> B[渲染] --> C[完成]",
@@ -13,7 +13,7 @@
 //! assert!(diagram.svg().starts_with("<svg"));
 //! assert!(diagram.to_data_uri().starts_with("data:image/svg+xml;base64,"));
 //! assert!(diagram.width() > 0.0 && diagram.height() > 0.0);
-//! # Ok::<(), nsh_mermaid::RenderError>(())
+//! # Ok::<(), beautiful_merman::RenderError>(())
 //! ```
 //!
 //! # Pick colors
@@ -21,7 +21,7 @@
 //! A preset, or Mono Mode derived from two colors:
 //!
 //! ```
-//! use nsh_mermaid::{MermaidTheme, RenderOptions, render_mermaid};
+//! use beautiful_merman::{MermaidTheme, RenderOptions, render_mermaid};
 //!
 //! let night = render_mermaid(
 //!     "flowchart LR\n  A --> B",
@@ -29,17 +29,17 @@
 //! )?;
 //! let mono = render_mermaid("flowchart LR\n  A --> B", &RenderOptions::mono("#0a1628", "#60a5fa"))?;
 //! assert_ne!(night.svg(), mono.svg());
-//! # Ok::<(), nsh_mermaid::RenderError>(())
+//! # Ok::<(), beautiful_merman::RenderError>(())
 //! ```
 //!
 //! # Terminal text
 //!
 //! ```
-//! use nsh_mermaid::{AsciiRenderOptions, render_mermaid_ascii};
+//! use beautiful_merman::{AsciiRenderOptions, render_mermaid_ascii};
 //!
 //! let text = render_mermaid_ascii("flowchart LR\n  A --> B", &AsciiRenderOptions::default())?;
 //! assert!(text.contains('A'));
-//! # Ok::<(), nsh_mermaid::RenderError>(())
+//! # Ok::<(), beautiful_merman::RenderError>(())
 //! ```
 //!
 //! # PNG

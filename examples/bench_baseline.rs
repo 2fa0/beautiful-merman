@@ -1,4 +1,4 @@
-//! Standalone release performance & allocation baseline runner for `nsh-mermaid`.
+//! Standalone release performance & allocation baseline runner for `beautiful-merman`.
 //!
 //! Links a counting `#[global_allocator]` only into this binary so the library's public API
 //! stays untouched. Timing (`--mode time`) and allocation counting (`--mode alloc`) are run
@@ -20,9 +20,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use nsh_mermaid::ascii::{AsciiCanvas, AsciiTheme, CharRole, ColorMode};
-use nsh_mermaid::svg::{SvgStyleOptions, apply_css_vars, apply_svg_styles, encode_svg_data_uri};
-use nsh_mermaid::{
+use beautiful_merman::ascii::{AsciiCanvas, AsciiTheme, CharRole, ColorMode};
+use beautiful_merman::svg::{SvgStyleOptions, apply_css_vars, apply_svg_styles, encode_svg_data_uri};
+use beautiful_merman::{
     AsciiRenderOptions, DisplayBounds, MermaidTheme, RenderLimits, RenderOptions, SvgColorMode,
     clear_render_cache, display_size, render_mermaid, render_mermaid_ascii, render_mermaid_shared,
     render_mermaid_uncached,
@@ -306,7 +306,7 @@ fn main() {
         .color_mode(ColorMode::TrueColor);
     let ascii_theme = AsciiTheme::default();
 
-    println!("# nsh-mermaid baseline");
+    println!("# beautiful-merman baseline");
     println!(
         "# mode={mode:?} features={} warmup={warmup} iters={iters} realloc_accounting=gross(alloc+realloc_new)|net(alloc+realloc_growth)",
         feature_list()
@@ -569,7 +569,7 @@ fn main() {
     {
         if want("png_first_init") {
             let pre = render_mermaid_uncached(&flow2, &opts_resolved).expect("pre flow2");
-            let opts = nsh_mermaid::PngOptions::default();
+            let opts = beautiful_merman::PngOptions::default();
             match mode {
                 Mode::Time => {
                     let start = Instant::now();
@@ -604,7 +604,7 @@ fn main() {
 
         if want("png_export_steady") {
             let pre = render_mermaid_uncached(&flow2, &opts_resolved).expect("pre flow2");
-            let opts = nsh_mermaid::PngOptions::default();
+            let opts = beautiful_merman::PngOptions::default();
             // Warm font DB before steady-state measurement.
             let _ = pre.to_png_with(1.0, &opts).expect("warm font db");
             run(

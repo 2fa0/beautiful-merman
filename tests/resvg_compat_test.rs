@@ -1,7 +1,7 @@
 //! Regression tests for NSH's resvg-backed `<Image>` pipeline: resvg ignores
 //! `<foreignObject>` HTML labels, so the engine must emit `<text>` instead.
 
-use nsh_mermaid::{MermaidTheme, RenderOptions, render_mermaid_uncached};
+use beautiful_merman::{MermaidTheme, RenderOptions, render_mermaid_uncached};
 
 #[test]
 fn html_labels_are_converted_to_svg_text_for_resvg() {

@@ -13,7 +13,7 @@
 //! drop one: the generator joins the two by id, and a sample without a record shows as
 //! not-yet-compared instead of borrowing a neighbour's result.
 
-use nsh_mermaid::{
+use beautiful_merman::{
     AsciiRenderOptions, DiagramType, MermaidTheme, RenderOptions, detect_diagram_type,
     render_mermaid_ascii, render_mermaid_uncached,
 };
@@ -174,7 +174,7 @@ const SAMPLES: &[Sample] = &[
         id: "sequence-basic",
         kind: DiagramType::Sequence,
         syntax: "参与者别名、消息、`loop` / `alt` 片段",
-        source: "sequenceDiagram\n  participant App as NSH App\n  participant Ext as nsh-mermaid\n  App->>Ext: <MermaidDiagram code />\n  loop every change\n    Ext-->>App: SVG data URI\n  end\n  alt parse error\n    Ext-->>App: message\n  end",
+        source: "sequenceDiagram\n  participant App as NSH App\n  participant Ext as beautiful-merman\n  App->>Ext: <MermaidDiagram code />\n  loop every change\n    Ext-->>App: SVG data URI\n  end\n  alt parse error\n    Ext-->>App: message\n  end",
     },
     Sample {
         id: "sequence-note",

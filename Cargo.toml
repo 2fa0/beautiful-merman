@@ -1,22 +1,22 @@
 [package]
-name = "nsh-mermaid"
+name = "beautiful-merman"
 version.workspace = true
 edition = "2024"
-default-run = "nsh-mermaid-cli"
+default-run = "bmerman"
 # The crate code needs 1.88; the dependencies lift it: `merman 0.14` needs 1.95 for the
 # headless engine, and the `nsh` feature's `nsh-core 0.12` needs 1.97. Cargo applies
 # `rust-version` to the package as a whole and cannot lower it per feature, so it reports the
 # highest of the three. The READMEs say the same thing instead of promising 1.95.
 rust-version = "1.97"
 license = "Apache-2.0"
-repository = "https://github.com/2fa0/nsh-mermaid"
-homepage = "https://2fa0.github.io/nsh-mermaid/"
+repository = "https://github.com/2fa0/beautiful-merman"
+homepage = "https://2fa0.github.io/beautiful-merman/"
 readme = "README.md"
 exclude = [
   "/.github/",
   "/examples/demo/",
 ]
-description = "Render Mermaid diagrams to SVG, PNG or terminal text in Rust. No browser or Node.js required. Includes a CLI and Native Shell components."
+description = "Render Mermaid diagrams to SVG, PNG or terminal text in Rust. No browser or Node.js required. Includes a CLI, JSON worker, and Native Shell components."
 keywords = ["mermaid", "diagram", "svg", "cli", "nsh"]
 categories = ["gui", "rendering", "visualization"]
 
@@ -38,14 +38,14 @@ name = "png"
 required-features = ["png"]
 
 [[bin]]
-name = "nsh-mermaid-cli"
-path = "src/bin/nsh-mermaid-cli/main.rs"
+name = "bmerman"
+path = "src/bin/bmerman/main.rs"
 required-features = ["cli"]
 
 # NDJSON-only companion for hosts that do not need file or terminal output.
 [[bin]]
-name = "nsh-mermaid-worker"
-path = "src/bin/nsh-mermaid-cli/worker.rs"
+name = "beautiful-merman-worker"
+path = "src/bin/bmerman/worker.rs"
 required-features = ["worker"]
 
 [dependencies]
@@ -92,7 +92,7 @@ members = ["worker"]
 default-members = ["."]
 
 [workspace.package]
-version = "0.10.0"
+version = "0.11.0"
 
 # Both packages follow Merman's complete default diagram set.
 [workspace.dependencies]
