@@ -1217,7 +1217,7 @@ mod tests {
     #[test]
     fn admission_priority_order_is_unified_and_cancellation_cannot_be_bypassed_by_cache() {
         let source = "flowchart LR\n  AdmissionA --> AdmissionB";
-        let default_opts = RenderOptions::default();
+        let default_opts = RenderOptions::default().timeout(Some(Duration::from_secs(10)));
 
         // Warm the cache first.
         let cached = render_mermaid_shared(source, &default_opts).expect("warms cache");

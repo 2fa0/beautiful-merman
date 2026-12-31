@@ -19,6 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      # Avoid starving debug-mode Merman layout past the 2 s default timeout under high
+      # thread contention on Ubuntu runners while keeping parallel execution enabled.
+      RUST_TEST_THREADS: "2"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

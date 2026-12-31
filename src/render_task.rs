@@ -1257,7 +1257,7 @@ mod tests {
     #[test]
     fn cancelling_one_subscriber_does_not_affect_sibling_subscriber() {
         let sched = RenderScheduler::new(1, 8);
-        let opts = RenderOptions::default();
+        let opts = RenderOptions::default().timeout(Some(Duration::from_secs(10)));
         let source = "flowchart LR\n  Sub1 --> Sub2".to_string();
 
         let sub1 = sched.schedule(source.clone(), opts.clone(), false);
