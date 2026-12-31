@@ -18,14 +18,6 @@ use nsh_mermaid::{
     render_mermaid_ascii, render_mermaid_uncached,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Terminal {
-    /// The ASCII/Unicode renderer draws this sample.
-    Supported,
-    /// The renderer rejects this sample; the matrix says so instead of promising it.
-    Unsupported,
-}
-
 /// A human comparison against official Mermaid for one sample.
 #[derive(Debug, Clone, Copy)]
 struct ManualCheck {
@@ -132,7 +124,7 @@ const MANUAL_CHECKS: &[ManualCheck] = &[
         id: "quadrant-chart",
         official_version: None,
         setup: None,
-        differences: "终端渲染器不支持该类型，SVG 正常",
+        differences: "终端以圆点和标签标出数据点",
     },
 ];
 
@@ -145,7 +137,6 @@ struct Sample {
     kind: DiagramType,
     syntax: &'static str,
     source: &'static str,
-    terminal: Terminal,
 }
 
 const SAMPLES: &[Sample] = &[
@@ -154,98 +145,84 @@ const SAMPLES: &[Sample] = &[
         kind: DiagramType::Flowchart,
         syntax: "方向、节点形状、带标签连线",
         source: "flowchart LR\n  A[Input] -->|parse| B{Valid?}\n  B -->|yes| C[(Store)]\n  B -->|no| D((Retry))",
-        terminal: Terminal::Supported,
     },
     Sample {
         id: "flowchart-subgraph",
         kind: DiagramType::Flowchart,
         syntax: "嵌套子图与跨子图连线",
         source: "flowchart TD\n  subgraph Edge[Edge layer]\n    subgraph Inner[Inner]\n      A[Parse] --> B[Layout]\n    end\n    B --> C[Render]\n  end\n  C --> D[(Cache)]",
-        terminal: Terminal::Supported,
     },
     Sample {
         id: "flowchart-classdef",
         kind: DiagramType::Flowchart,
         syntax: "`classDef` / `class` / `linkStyle` 手写样式",
         source: "flowchart LR\n  A[Start] --> B[Done]\n  classDef hot fill:#ffe0e0,stroke:#c00,stroke-width:2px\n  class B hot\n  linkStyle 0 stroke:#c00,stroke-width:3px",
-        terminal: Terminal::Supported,
     },
     Sample {
         id: "flowchart-chinese",
         kind: DiagramType::Flowchart,
         syntax: "长中文标签与中文边标签",
         source: "flowchart LR\n  A[接收用户输入的自然语言需求] -->|解析为流程图| B[渲染成原生的 SVG 图片]\n  B --> C{是否还在生成中？}",
-        terminal: Terminal::Supported,
     },
     Sample {
         id: "flowchart-linebreak",
         kind: DiagramType::Flowchart,
         syntax: "标签内换行（<br/>）",
         source: "flowchart LR\n  A[第一行<br/>第二行] --> B[Single line]",
-        terminal: Terminal::Supported,
     },
     Sample {
         id: "sequence-basic",
         kind: DiagramType::Sequence,
         syntax: "参与者别名、消息、`loop` / `alt` 片段",
         source: "sequenceDiagram\n  participant App as NSH App\n  participant Ext as nsh-mermaid\n  App->>Ext: <MermaidDiagram code />\n  loop every change\n    Ext-->>App: SVG data URI\n  end\n  alt parse error\n    Ext-->>App: message\n  end",
-        terminal: Terminal::Supported,
     },
     Sample {
         id: "sequence-note",
         kind: DiagramType::Sequence,
         syntax: "`Note over` 与自消息",
         source: "sequenceDiagram\n  participant A\n  participant B\n  Note over A,B: shared state\n  A->>A: retry\n  A->>B: send",
-        terminal: Terminal::Supported,
     },
     Sample {
         id: "class-basic",
         kind: DiagramType::Class,
         syntax: "成员、方法、关系与泛型",
         source: "classDiagram\n  class Order {\n    +String id\n    +total() Decimal\n  }\n  class Item {\n    +String sku\n  }\n  Order \"1\" o-- \"many\" Item : contains\n  Order <|-- PaidOrder",
-        terminal: Terminal::Supported,
     },
     Sample {
         id: "state-basic",
         kind: DiagramType::State,
         syntax: "初始状态、带标签迁移、复合状态",
         source: "stateDiagram-v2\n  [*] --> Idle\n  state Working {\n    [*] --> Parsing\n    Parsing --> Rendering\n  }\n  Idle --> Working : start\n  Working --> [*] : done",
-        terminal: Terminal::Supported,
     },
     Sample {
         id: "state-choice",
         kind: DiagramType::State,
         syntax: "`choice` 与 `note`",
         source: "stateDiagram-v2\n  state check <<choice>>\n  [*] --> check\n  check --> Ok : valid\n  check --> Bad : invalid\n  note right of Bad : keep the last diagram",
-        terminal: Terminal::Supported,
     },
     Sample {
         id: "xychart-vertical",
         kind: DiagramType::XYChart,
         syntax: "竖向柱 + 折线、坐标轴标题、图例",
         source: "xychart-beta\n  title \"Revenue\"\n  x-axis \"Quarter\" [Q1, Q2, Q3]\n  y-axis \"USD (k)\" 0 --> 100\n  bar [42, 68, 55]\n  line [30, 55, 70]",
-        terminal: Terminal::Supported,
     },
     Sample {
         id: "xychart-horizontal",
         kind: DiagramType::XYChart,
         syntax: "横向柱状图与中文分类标签",
         source: "xychart-beta horizontal\n  x-axis \"月份\" [一月, 二月, 三月]\n  y-axis 0 --> 50\n  bar [12, 28, 41]",
-        terminal: Terminal::Supported,
     },
     Sample {
         id: "quadrant-chart",
         kind: DiagramType::QuadrantChart,
-        syntax: "象限图（终端不支持，SVG 支持）",
+        syntax: "象限图与坐标轴标签",
         source: "quadrantChart\n  title Reach and engagement\n  x-axis Low reach --> High reach\n  y-axis Low engagement --> High engagement\n  Campaign A: [0.3, 0.6]\n  Campaign B: [0.45, 0.23]",
-        terminal: Terminal::Unsupported,
     },
     Sample {
         id: "er-basic",
         kind: DiagramType::Er,
         syntax: "关系基数与实体属性",
         source: "erDiagram\n  APP ||--o{ DIAGRAM : renders\n  DIAGRAM ||--|| CACHE_ENTRY : stores\n  CACHE_ENTRY {\n    string source\n    string theme\n  }",
-        terminal: Terminal::Supported,
     },
 ];
 
@@ -318,25 +295,13 @@ fn every_sample_renders_to_svg() {
 fn the_documented_terminal_support_matches() {
     for sample in SAMPLES {
         let rendered = render_mermaid_ascii(sample.source, &AsciiRenderOptions::default());
-        match sample.terminal {
-            Terminal::Supported => {
-                let text = rendered.unwrap_or_else(|err| {
-                    panic!("{} should render in a terminal: {err}", sample.id)
-                });
-                assert!(
-                    text.lines().count() > 1,
-                    "{} renders more than one line",
-                    sample.id
-                );
-            }
-            Terminal::Unsupported => {
-                assert!(
-                    rendered.is_err(),
-                    "{} is documented as unsupported in the terminal",
-                    sample.id
-                );
-            }
-        }
+        let text = rendered
+            .unwrap_or_else(|err| panic!("{} should render in a terminal: {err}", sample.id));
+        assert!(
+            text.lines().count() > 1,
+            "{} renders more than one line",
+            sample.id
+        );
     }
 }
 

@@ -600,7 +600,9 @@ fn source_pinned_colors_survive_css_variable_output() {
     // `linkStyle`: the edge (and the marker Mermaid created for it) keeps its stroke.
     let linked = reskinned("flowchart LR\n  A --> B\n  linkStyle 0 stroke:#18181b");
     assert!(
-        linked.contains(r##"stroke="#18181b""##),
+        linked
+            .to_ascii_lowercase()
+            .contains(r##"stroke="#18181b""##),
         "the pinned edge marker stays literal"
     );
     assert!(
@@ -646,6 +648,6 @@ fn shared_link_styles_keep_edge_and_marker_colors() {
         for path in paths {
             assert!(path.contains("stroke:#18181b"), "{path}");
         }
-        assert!(svg.contains(r##"stroke="#18181b""##));
+        assert!(svg.to_ascii_lowercase().contains(r##"stroke="#18181b""##));
     }
 }

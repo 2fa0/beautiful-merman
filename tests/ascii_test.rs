@@ -61,10 +61,12 @@ fn renders_state_sequence_class_and_er_diagrams_to_unicode() {
         render_mermaid_ascii(er, &AsciiRenderOptions::default()).expect("ER diagram should render");
     assert!(er_out.contains("USER"));
     assert!(er_out.contains("ORDER"));
-    assert!(
-        er_out.contains(r#"="uuid""#) && er_out.contains(r#"="id""#) && er_out.contains(r#""PK""#)
-    );
-    assert!(er_out.contains("||") && er_out.contains("o{"));
+    assert!(er_out.lines().any(|line| {
+        line.trim_matches('│')
+            .split_whitespace()
+            .eq(["uuid", "id", "PK"])
+    }));
+    assert!(er_out.contains('╪') && er_out.contains("oΛ"));
 }
 
 #[test]

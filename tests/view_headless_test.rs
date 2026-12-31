@@ -53,7 +53,8 @@ fn diagram_size(screen: &Screen) -> Option<(f32, f32)> {
 fn natural_size(source: &str) -> (f32, f32) {
     let options = RenderOptions::with_theme(MermaidTheme::TokyoNightLight).transparent(true);
     let diagram = render_mermaid_uncached(source, &options).expect("the sample renders");
-    (diagram.width(), diagram.height())
+    // NSH rounds fractional SVG dimensions to whole pixels in the headless layout.
+    (diagram.width().round(), diagram.height().round())
 }
 
 /// Sizes come from the SVG's own `viewBox`, so they compare exactly but for float noise.
