@@ -21,7 +21,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use beautiful_merman::ascii::{AsciiCanvas, AsciiTheme, CharRole, ColorMode};
-use beautiful_merman::svg::{SvgStyleOptions, apply_css_vars, apply_svg_styles, encode_svg_data_uri};
+use beautiful_merman::svg::{
+    SvgStyleOptions, apply_css_vars, apply_svg_styles, encode_svg_data_uri,
+};
 use beautiful_merman::{
     AsciiRenderOptions, DisplayBounds, MermaidTheme, RenderLimits, RenderOptions, SvgColorMode,
     clear_render_cache, display_size, render_mermaid, render_mermaid_ascii, render_mermaid_shared,

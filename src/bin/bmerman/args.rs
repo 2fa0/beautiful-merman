@@ -34,7 +34,10 @@ pub fn limits(budget: RenderBudget) -> RenderLimits {
 pub const RENDER_TIMEOUT: Duration = Duration::from_secs(30);
 
 // Outlining and viewport normalization run after the engine's size check.
-pub fn check_export_size(svg: &str, limits: &RenderLimits) -> Result<(), beautiful_merman::RenderError> {
+pub fn check_export_size(
+    svg: &str,
+    limits: &RenderLimits,
+) -> Result<(), beautiful_merman::RenderError> {
     if let Some(limit) = limits.max_svg_bytes
         && svg.len() > limit
     {

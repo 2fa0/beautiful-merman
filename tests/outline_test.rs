@@ -202,7 +202,8 @@ fn a_diagram_with_css_variables_is_refused() {
 
 #[test]
 fn a_missing_font_file_is_reported_with_its_path() {
-    let options = OutlineOptions::default().with_font_files(["/nonexistent/beautiful-merman-test.ttf"]);
+    let options =
+        OutlineOptions::default().with_font_files(["/nonexistent/beautiful-merman-test.ttf"]);
     let diagram = render(CHINESE);
 
     match diagram.to_outlined_svg_with(&options) {

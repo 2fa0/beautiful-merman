@@ -368,7 +368,8 @@ mod tests {
 
     #[test]
     fn a_failed_write_leaves_no_file_behind() {
-        let dir = std::env::temp_dir().join(format!("beautiful-merman-partial-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("beautiful-merman-partial-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temp dir");
 

@@ -9,11 +9,11 @@
 
 use std::time::Duration;
 
-use nsh_core::prelude::*;
 use beautiful_merman::{
     MermaidTheme, MermaidView, MermaidViewProps, RenderOptions, clear_render_cache,
     render_mermaid_uncached,
 };
+use nsh_core::prelude::*;
 use nsh_testing::{Headless, Screen};
 
 /// Nothing is in the cache yet: the first frame of each of these is genuinely a miss.

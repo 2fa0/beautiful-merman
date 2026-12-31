@@ -380,20 +380,21 @@ fn cache_and_scheduler_do_not_bypass_strict_edge_budget() {
     let mut sub_strict = sched.schedule(source.to_string(), strict.clone(), false);
     let mut sub_loose = sched.schedule(source.to_string(), loose.clone(), false);
 
-    let poll_sub = |sub: &mut beautiful_merman::RenderSubscription| -> beautiful_merman::ScheduledOutcome {
-        use std::future::Future;
-        use std::pin::Pin;
-        use std::task::{Context, Poll, Waker};
-        let mut cx = Context::from_waker(Waker::noop());
-        let deadline = std::time::Instant::now() + Duration::from_secs(30);
-        loop {
-            if let Poll::Ready(outcome) = Pin::new(&mut *sub).poll(&mut cx) {
-                return outcome;
+    let poll_sub =
+        |sub: &mut beautiful_merman::RenderSubscription| -> beautiful_merman::ScheduledOutcome {
+            use std::future::Future;
+            use std::pin::Pin;
+            use std::task::{Context, Poll, Waker};
+            let mut cx = Context::from_waker(Waker::noop());
+            let deadline = std::time::Instant::now() + Duration::from_secs(30);
+            loop {
+                if let Poll::Ready(outcome) = Pin::new(&mut *sub).poll(&mut cx) {
+                    return outcome;
+                }
+                assert!(std::time::Instant::now() < deadline, "scheduler timed out");
+                std::thread::sleep(Duration::from_millis(1));
             }
-            assert!(std::time::Instant::now() < deadline, "scheduler timed out");
-            std::thread::sleep(Duration::from_millis(1));
-        }
-    };
+        };
 
     let strict_out = poll_sub(&mut sub_strict);
     assert!(

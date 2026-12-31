@@ -352,7 +352,9 @@ fn mode_switches_do_not_share_cache_entries() {
     let resolved = render_mermaid(source, &base).expect("resolved render");
     let css = render_mermaid(
         source,
-        &base.clone().color_mode(beautiful_merman::SvgColorMode::CssVars),
+        &base
+            .clone()
+            .color_mode(beautiful_merman::SvgColorMode::CssVars),
     )
     .expect("css-vars render");
     assert!(css.svg().contains("var(--"));
