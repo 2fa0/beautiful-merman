@@ -91,6 +91,28 @@ jobs:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
         run: cargo build --release --locked --no-default-features --features "$CLI_FEATURES" --bin nsh-mermaid-cli --target ${{ matrix.target }}
 
+      - name: Build and package embedded worker
+        shell: bash
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        run: |
+          set -euo pipefail
+          target="${{ matrix.target }}"
+          cargo build --locked --profile embedded --no-default-features --features worker,fast --bin nsh-mermaid-worker --target "$target"
+          binary="target/$target/embedded/nsh-mermaid-worker${{ matrix.bin_ext }}"
+          if [[ "$RUNNER_OS" == macOS ]]; then codesign --force --sign - "$binary"; fi
+          if [[ "${{ matrix.cross_linux_arm64 }}" != true ]]; then
+            "$binary" --capabilities | python -c 'import json,sys; assert json.load(sys.stdin)["protocolVersion"] == 1'
+          fi
+          python .github/worker_release.py "$target"
+
+      - name: Upload embedded worker
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsh-mermaid-worker-${{ matrix.target }}
+          path: nsh-mermaid-worker-*
+          if-no-files-found: error
+
       - name: Write CLI help for the archive
         shell: bash
         env:
@@ -154,15 +176,15 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Download all archives
         uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
-      - name: Generate SHA256SUMS.txt
-        working-directory: dist
-        run: sha256sum nsh-mermaid-cli-* > SHA256SUMS.txt
+      - name: Index workers and checksum all release files
+        run: python3 .github/worker_release.py index "$GITHUB_REF_NAME"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
