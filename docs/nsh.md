@@ -191,7 +191,7 @@ if (caps.png) {
 }
 ```
 
-导出桥对选项是严格校验的：`layout` / `curve` 传入未知名字会直接 reject（不会静默回落），`layout: "shoal"` 与 `curve` / `nodeSpacing` / `layerSpacing` 同时传入也会 reject——Shoal 布局固定间距、不支持曲线，这几项会被忽略。组件属性（`<MermaidDiagram>` / `<MermaidViewer>` 的 `layout` / `curve`）与 `theme` 一致，保持宽松：未知名字回落到 `auto` / 无曲线。
+导出桥对选项是严格校验的：`layout` / `curve` 传入未知名字会直接 reject（不会静默回落），`layout: "shoal"` 与 `nodeSpacing` / `layerSpacing` 同时传入也会 reject——Shoal 布局固定间距，这几项会被忽略。组件属性（`<MermaidDiagram>` / `<MermaidViewer>` 的 `layout` / `curve`）与 `theme` 一致，保持宽松：未知名字回落到 `auto` / 无曲线。
 
 ## 5. NSH Rust 组件（`mermaid_view()`）
 
@@ -218,3 +218,24 @@ fn diagram_card() -> impl IntoElement {
 - **队列已满**：高优先级任务只能替换有效优先级低于 `Visible` 的低优先级任务。被替换或无法入队的请求收到 `QueueFull`。
 - **自动重试**：遇到上述两种错误时，视图从 250 ms 开始倍增等待时间，单次最多 2 秒，最多重试 5 次，期间保留占位符或上一张图。导出最多尝试 3 次，PNG 光栅化单独限制为并发 1。
 - **Web / WASM**：浏览器构建没有 Worker，未命中渲染仍在引擎线程同步完成，这是已知限制，后续版本才会拆开。
+
+## Native Canvas
+
+当前源码需要 NSH 0.12。`MermaidViewer` 和 `MermaidDiagram` 默认使用 SVG 图片。设置 `nativeCanvas` 或提供 `onNodePress` 可启用原生画布。显式设置 `nativeCanvas={false}` 可关闭。
+
+```tsx
+<MermaidViewer
+  code={"flowchart LR\nA[输入] --> B[输出]"}
+  compatibility="v13"
+  layout="shoal"
+  curve="catmullRom"
+  nativeCanvas
+  onNodePress={({ index, label, id }) => console.log(index, label, id)}
+/>
+```
+
+鼠标悬停会高亮节点，点击或轻触会选中节点，点击空白处取消选中。事件中的 `index` 从 0 开始，仅对当前绘制结果有效。`label` 来自绘制文字。Merman 可能合并多个节点，绘制组没有标识时 `id` 为 `null`。目前按矩形、圆和多边形节点的外接框判断点击位置。
+
+画布模式会保留 SVG，并从同一份解析结果生成 MDLB，在后台解码后由 NSH Painter 绘制。自研 XY 图、显式设置的 `padding`、SVG 样式覆盖、复杂组变换、富文本或暂不支持的图元会回退到 SVG 图片，回退时没有节点事件。画布与 SVG 的字体度量和留白可能不同。
+
+`exportMermaidDrawListBase64(code, { compatibility: "v12" })` 从 `nsh-mermaid/tsx` 导入，返回二进制绘制指令的数据 URI。单独导出不需要先生成 SVG。`png` 特性为 PNG 和轮廓导出启用 fonttide，通过平台接口补充常见文字的本地回退字体。平台不提供可读路径时仍使用原有字体库，可用显式字体文件补足。
