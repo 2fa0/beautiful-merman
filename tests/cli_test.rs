@@ -674,7 +674,7 @@ fn render_reads_stdin_and_writes_stdout_when_asked() {
 }
 
 #[test]
-fn render_draws_terminal_output_and_explains_unsupported_types() {
+fn render_draws_terminal_flowcharts_and_quadrant_charts() {
     let output = run_with_input(
         &["render", "-", "--format", "unicode"],
         "flowchart LR\nA-->B\n",
@@ -694,16 +694,13 @@ fn render_draws_terminal_output_and_explains_unsupported_types() {
     assert!(ascii.contains('+') && ascii.contains('-'), "{ascii}");
     assert!(ascii.is_ascii(), "{ascii}");
 
-    // A type the terminal renderer cannot draw says which formats can.
     let output = run_with_input(
         &["render", "-", "--format", "unicode"],
         "quadrantChart\n  Campaign A: [0.3, 0.6]\n",
     );
-    assert_eq!(output.status.code(), Some(1));
-    let error = stderr(&output);
-    assert!(error.contains("cannot draw this diagram type"), "{error}");
-    assert!(error.contains("--format svg"), "{error}");
-    assert_eq!(error.contains("--format png"), cfg!(feature = "png"));
+    assert!(output.status.success(), "{}", stderr(&output));
+    let chart = String::from_utf8(output.stdout).expect("utf-8 text");
+    assert!(chart.contains("● Campaign A"), "{chart}");
 }
 
 #[test]
@@ -1121,4 +1118,252 @@ fn large_syntax_errors_do_not_suggest_switching_formats() {
     let message = stderr(&output);
     assert!(message.contains("Unterminated"), "{message}");
     assert!(!message.contains("cannot draw"), "{message}");
+}
+
+#[cfg(feature = "png")]
+#[test]
+fn render_outlines_labels_when_asked() {
+    let dir = TempDir::new("outline");
+    let input = dir.write(
+        "diagram.mmd",
+        "flowchart LR\n  A[用户输入] --> B[渲染输出]\n",
+    );
+    let plain = dir.path().join("plain.svg");
+    let outlined = dir.path().join("outlined.svg");
+
+    for (path, extra) in [(&plain, None), (&outlined, Some("--outline-text"))] {
+        let mut args = vec![
+            "render".to_string(),
+            input.to_str().unwrap().to_string(),
+            "-o".to_string(),
+            path.to_str().unwrap().to_string(),
+        ];
+        args.extend(extra.map(|flag| flag.to_string()));
+        let output = run(&args.iter().map(String::as_str).collect::<Vec<_>>());
+        assert!(output.status.success(), "{}", stderr(&output));
+    }
+
+    let plain_svg = std::fs::read_to_string(&plain).expect("plain svg");
+    let outlined_svg = std::fs::read_to_string(&outlined).expect("outlined svg");
+    assert!(plain_svg.contains("<text"), "the default render keeps text");
+    assert!(
+        !outlined_svg.contains("<text"),
+        "an outlined render has no text left: {outlined_svg:.120}"
+    );
+    assert!(outlined_svg.contains("<path"), "labels became paths");
+}
+
+#[cfg(feature = "png")]
+#[test]
+fn render_refuses_outlining_where_it_cannot_apply() {
+    let dir = TempDir::new("outline-usage");
+    let input = dir.write("diagram.mmd", "flowchart LR\n  A --> B\n");
+    let output_path = dir.path().join("diagram.svg");
+
+    // PNG and terminal output have nothing to outline, and outlining would drop the hover
+    // tooltips `--interactive` adds.
+    for (format, extra, expected) in [
+        ("png", vec![], "only applies to SVG output"),
+        ("unicode", vec![], "only applies to SVG output"),
+        ("svg", vec!["--interactive"], "cannot be combined"),
+    ] {
+        let mut args = vec![
+            "render".to_string(),
+            input.to_str().unwrap().to_string(),
+            "--format".to_string(),
+            format.to_string(),
+            "--outline-text".to_string(),
+        ];
+        args.extend(extra.into_iter().map(str::to_string));
+        let output = run(&args.iter().map(String::as_str).collect::<Vec<_>>());
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "`--format {format}` is a usage error"
+        );
+        assert!(stderr(&output).contains(expected), "{}", stderr(&output));
+        assert!(!output_path.exists(), "nothing is written");
+    }
+}
+
+#[cfg(feature = "png")]
+#[test]
+fn the_protocol_outlines_labels_and_refuses_the_conflict() {
+    let source = "flowchart LR\\n  A[用户输入] --> B[渲染输出]";
+    let plain = format!(r#"{{"code":"{source}"}}"#);
+    let outlined = format!(r#"{{"code":"{source}","outlineText":true}}"#);
+    let conflicting = format!(r#"{{"code":"{source}","outlineText":true,"interactive":true}}"#);
+
+    let plain_reply: serde_json::Value =
+        serde_json::from_slice(&run_with_input(&[], &plain).stdout).expect("plain reply");
+    let outlined_reply: serde_json::Value =
+        serde_json::from_slice(&run_with_input(&[], &outlined).stdout).expect("outlined reply");
+
+    assert_eq!(outlined_reply["ok"], true, "{outlined_reply}");
+    assert_eq!(
+        field_names(&outlined_reply),
+        ["dataUri", "height", "ok", "width"],
+        "an outlined reply keeps the documented shape"
+    );
+    assert_eq!(outlined_reply["width"], plain_reply["width"]);
+    assert_eq!(outlined_reply["height"], plain_reply["height"]);
+    assert_ne!(
+        outlined_reply["dataUri"], plain_reply["dataUri"],
+        "the outlined document is a different SVG"
+    );
+
+    let conflict: serde_json::Value =
+        serde_json::from_slice(&run_with_input(&[], &conflicting).stdout).expect("conflict reply");
+    assert_eq!(conflict["ok"], false);
+    assert_eq!(conflict["errorCode"], "outline_conflict", "{conflict}");
+}
+
+#[cfg(not(feature = "png"))]
+#[test]
+fn outlining_is_refused_by_a_build_that_cannot_do_it() {
+    let request = r#"{"code":"flowchart LR\nA-->B","outlineText":true}"#;
+    let reply: serde_json::Value =
+        serde_json::from_slice(&run_with_input(&[], request).stdout).expect("one-shot reply");
+    assert_eq!(reply["ok"], false);
+    assert_eq!(reply["errorCode"], "outline_unsupported", "{reply}");
+
+    let output = run(&["render", "-", "--format", "svg", "--outline-text"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).contains("--features cli,png"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn mdlb_cli_and_worker_match() {
+    let code = "flowchart LR\nA-->B";
+    let file = run_with_input(
+        &[
+            "render",
+            "-",
+            "--format",
+            "mdlb",
+            "--layout",
+            "shoal",
+            "--curve",
+            "basis",
+            "--compatibility",
+            "v13",
+        ],
+        code,
+    );
+    assert!(file.status.success(), "{}", stderr(&file));
+    assert!(file.stdout.starts_with(b"MDLB"));
+    let request = serde_json::json!({"code":code,"layout":"shoal","curve":"basis","format":"mdlb","compatibility":"v13"});
+    let reply = run_with_input(&["--worker"], &format!("{request}\n"));
+    let json: serde_json::Value = serde_json::from_slice(&reply.stdout).unwrap();
+    assert_eq!(
+        json["dataUri"],
+        format!(
+            "data:application/octet-stream;base64,{}",
+            nsh_mermaid::svg::encode_base64(&file.stdout)
+        )
+    );
+}
+
+#[test]
+fn embedded_protocol_and_native_viewport() {
+    let output = cli().arg("--capabilities").output().unwrap();
+    let caps: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(caps["protocolVersion"], 1);
+    assert_eq!(caps["outlineText"], cfg!(feature = "png"));
+    let responses = worker_requests(&[
+        r#"{"id":1,"protocolVersion":2,"code":"graph TD;A-->B"}"#,
+        r#"{"id":2,"code":"graph TD;A-->B","timeoutMs":0,"strict":true}"#,
+        r#"{"cancel":2}"#,
+        r#"{"id":3,"code":"flowchart LR\nA[输入]-->B[输出]","svgProfile":"native","output":"svg","protocolVersion":1}"#,
+        r#"{"code":"graph TD;A-->B","svgProfile":"native","cssVars":true}"#,
+        r#"{"code":"graph TD;A-->B","svgProfile":"portable","output":"svg"}"#,
+        r#"{"code":"graph TD;A-->B"}"#,
+    ]);
+    assert_eq!(responses.len(), 6);
+    assert_eq!(responses[0]["errorCode"], "unsupported_protocol");
+    assert_eq!(responses[1]["errorCode"], "render_cancelled");
+    let svg = responses[2]["svg"].as_str().unwrap();
+    let root = svg.split('>').next().unwrap();
+    assert!(root.contains("viewBox=") && root.contains("height=") && !root.contains("100%"));
+    assert!(svg.contains("输入") && !svg.contains("<foreignObject"));
+    assert!(responses[2].get("dataUri").is_none());
+    assert_eq!(responses[3]["errorCode"], "profile_conflict");
+    if cfg!(feature = "png") {
+        let portable = responses[4]["svg"].as_str().unwrap();
+        assert!(!portable.contains("<text") && portable.contains("viewBox="));
+    } else {
+        assert_eq!(responses[4]["errorCode"], "outline_unsupported");
+    }
+    assert!(responses[5]["dataUri"].is_string());
+}
+
+#[test]
+fn mdlb_preserves_strict_errors_and_rejects_svg_styles() {
+    let replies = worker_requests(&[
+        r#"{"code":"graph TD;A-->B","format":"mdlb","timeoutMs":0,"strict":true}"#,
+        r#"{"code":"","format":"mdlb","strict":true}"#,
+        r#"{"code":"graph TD;A-->B","format":"mdlb","padding":10}"#,
+        r#"{"code":"graph TD;A-->B","format":"mdlb","customCss":"text{}"}"#,
+        r#"{"code":"graph TD;A-->B","format":"mdlb","borderRadius":2}"#,
+        r#"{"code":"graph TD;A-->B","format":"mdlb","strokeWidth":2}"#,
+    ]);
+    assert_eq!(replies.len(), 6);
+    assert_eq!(replies[0]["errorCode"], "render_cancelled");
+    assert_eq!(replies[1]["errorCode"], "empty_source");
+    for reply in &replies[2..] {
+        assert_eq!(reply["errorCode"], "format_conflict");
+    }
+    for flag in ["--padding", "--stroke-width", "--border-radius"] {
+        let result = run(&["render", "-", "--format", "mdlb", flag, "2"]);
+        assert_eq!(result.status.code(), Some(2));
+        assert!(stderr(&result).contains(flag));
+    }
+}
+
+#[test]
+fn mdlb_uses_the_same_v12_diagnostic_as_svg() {
+    let replies = worker_requests(&[
+        r#"{"code":"json\n{}","format":"svg","compatibility":"v12","strict":true}"#,
+        r#"{"code":"json\n{}","format":"mdlb","compatibility":"v12","strict":true}"#,
+    ]);
+    assert_eq!(replies[0]["errorCode"], "merman.parse.no_diagram_detected");
+    assert_eq!(replies[0], replies[1]);
+}
+
+#[test]
+fn array_frames_never_cancel_or_render() {
+    let positional = format!("[42,\"graph TD;A-->B\"{}]", ",null".repeat(31));
+    let replies = worker_requests(&[
+        "  [42]",
+        &positional,
+        r#"{"id":43,"code":"graph TD;A-->B"}"#,
+    ]);
+    assert_eq!(replies.len(), 3);
+    assert_eq!(replies[0]["errorCode"], "invalid_json");
+    assert_eq!(replies[1]["errorCode"], "invalid_json");
+    assert_eq!(replies[2]["id"], 43);
+    let output = run_with_input(&[], &positional);
+    let reply: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(reply["errorCode"], "invalid_json");
+}
+
+#[test]
+fn pretty_object_id_keeps_a_single_response_line() {
+    let input = "{\"id\":{\r\n\"key\":18446744073709551617\n},\"code\":\"\"}";
+    let output = run_with_input(&[], input);
+    let reply = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(reply.lines().count(), 1);
+    assert!(reply.contains("18446744073709551617"));
+}
+
+#[cfg(feature = "png")]
+#[test]
+fn outline_rejects_css_vars_even_without_a_palette() {
+    let replies =
+        worker_requests(&[r#"{"code":"graph TD;A-->B","outlineText":true,"cssVars":true}"#]);
+    assert_eq!(replies[0]["errorCode"], "outline_conflict");
 }
