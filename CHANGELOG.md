@@ -4,13 +4,19 @@
 
 ## Unreleased
 
+- 原生组件与测试依赖升级到 NSH 0.12。新增 `compatibility`、`nativeCanvas`、`onNodePress`，完整构造 `AsciiRenderOptions` 的调用方也需要补充 `compatibility`。
+- Shoal 支持全部 12 种曲线，仍使用固定间距。Rust、CLI、Worker 和 TSX 支持选择 Mermaid 输入语义并导出 MDLB。PNG 和文字轮廓导出使用 fonttide 查询本机字体。
+- 原生画布按需启用，支持节点悬停、选中和点击事件。暂不支持的场景回退到 SVG。
+
 ### 破坏性变更与迁移
 
-- **依赖升级到 Merman 0.13.1**：`merman` 从 `0.12.4` 升到 `0.13.1`（显式启用 `ascii`、`layout-dagre`、`parity-svg`，默认移除 EPL-2.0 ELK 与 `rough-svg`，并随上游清理 `rustybuzz` RUSTSEC-2026-0206 及非 math `ttf-parser` RUSTSEC-2026-0192）。因公开 API 重新导出了 `merman::OperationControl`，且默认移除了 ELK / `rough-svg`，此变更将在下一主/次版本发布。
+- **依赖升级到 Merman 0.14.0**：`merman` 从 `0.12.4` 升到 `0.14.0`（显式启用 `ascii`、`layout-dagre`、`parity-svg`，默认移除 EPL-2.0 ELK 与 `rough-svg`，并随上游清理 `rustybuzz` RUSTSEC-2026-0206 及非 math `ttf-parser` RUSTSEC-2026-0192）。因公开 API 重新导出了 `merman::OperationControl`，且默认移除了 ELK / `rough-svg`，此变更将在下一主/次版本发布。
 
 ### 新增与变更
 
-- **Merman 0.13.1 渲染管线适配**：Compact SVG 与终端 ASCII/Unicode 扩展至全 35 种图表（含新增 JSON/YAML 与 `c4-beta`）；`engine.rs` 切换为 `fast_defaults()` / `parity_v12_defaults()` + `engine.default_svg_request()` 路径，且 `FlowchartLayout::Auto` 检测到源码含任意 `flowchart` 配置时自动使用 Dagre 作为站点默认布局。
+- **文本转轮廓（`outline` 模块 / `--outline-text` / `"outlineText"`）**：把 SVG 里的 `<text>` 换成按渲染机字体生成的字形轮廓，查看端不再依赖自身字体（iOS 18 起中文字体不在光栅器扫描的目录里，`<text>` 中文会整段消失）。库侧新增 `RenderedDiagram::to_outlined_svg` / `to_outlined_svg_with`、`OutlineOptions` 与 `OutlineError`，随 `png` feature 提供；CLI `render` 新增 `--outline-text`，JSON / Worker 请求新增 `outlineText` 字段。仅限 SVG，与 `interactive`、`cssVars` 互斥（`errorCode: "outline_conflict"`）；有字符无字形覆盖时报错（`errorCode: "outline_failed"`）而不是静默丢字；未启用 `png` 的构建返回 `errorCode: "outline_unsupported"`。
+- Merman 0.14.0 支持在终端绘制象限图，ER 图按列显示属性并用 Unicode 符号表示关系。适配 Shoal 新的箭头标记 ID，切换 CSS 主题时保留 `linkStyle` 指定的颜色。
+- **Merman 0.14.0 渲染管线适配**：Compact SVG 与终端 ASCII/Unicode 扩展至全 35 种图表（含新增 JSON/YAML 与 `c4-beta`）；`engine.rs` 切换为 `fast_defaults()` / `parity_v12_defaults()` + `engine.default_svg_request()` 路径，且 `FlowchartLayout::Auto` 检测到源码含任意 `flowchart` 配置时自动使用 Dagre 作为站点默认布局。
 
 ## 0.9.0 — 2026-12-24
 
