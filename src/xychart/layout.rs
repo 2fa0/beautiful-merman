@@ -6,7 +6,7 @@
 //! Type sizes come from [`Typography`] so a caller's font size reaches measurement, whitespace
 //! and painting at the same time.
 
-use crate::ascii::canvas::char_display_width;
+use crate::text_width::char_display_width;
 
 pub use super::types::metrics;
 

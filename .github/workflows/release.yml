@@ -98,12 +98,14 @@ jobs:
         run: |
           set -euo pipefail
           target="${{ matrix.target }}"
-          cargo build --locked --profile embedded --no-default-features --features worker,fast --bin nsh-mermaid-worker --target "$target"
+          cargo build --locked --profile embedded -p nsh-mermaid-worker --target "$target"
           binary="target/$target/embedded/nsh-mermaid-worker${{ matrix.bin_ext }}"
+          cp "target/$target/embedded/nsh-mermaid-worker-embedded${{ matrix.bin_ext }}" "$binary"
           if [[ "$RUNNER_OS" == macOS ]]; then codesign --force --sign - "$binary"; fi
           if [[ "${{ matrix.cross_linux_arm64 }}" != true ]]; then
             "$binary" --capabilities | python -c 'import json,sys; assert json.load(sys.stdin)["protocolVersion"] == 1'
           fi
+          echo "Embedded worker ($target) — $(wc -c < "$binary") bytes" >> "$GITHUB_STEP_SUMMARY"
           python .github/worker_release.py "$target"
 
       - name: Upload embedded worker

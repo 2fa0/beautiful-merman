@@ -6,6 +6,7 @@
 //! tooltips — and falls back to Merman for any syntax it does not understand, so the native
 //! path can only ever add diagrams, never lose one.
 
+#[cfg(not(standalone_worker))]
 pub mod ascii;
 pub mod layout;
 pub mod parser;

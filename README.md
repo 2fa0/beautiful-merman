@@ -23,7 +23,7 @@ Powered by [Merman](https://github.com/Latias94/merman) (`0.14.0`) with a [`beau
 
 ---
 
-> Current branch: NSH 0.12, [native Canvas and node events](docs/nsh.md#native-canvas), [MDLB export](docs/cli.md#mdlb), Mermaid 12/13 input selection and Shoal curves. These changes are not in the 0.9.0 release.
+> Released in `0.10.0`: NSH 0.12, [native Canvas and node events](docs/nsh.md#native-canvas), [MDLB export](docs/cli.md#mdlb), Mermaid 12/13 input selection, Shoal curves, and standalone embedded worker packaging.
 
 ## Pick Your Entry Point
 
@@ -31,8 +31,8 @@ Requires **Rust 1.97+**. `rust-version` is a package-level declaration that Carg
 
 | Use case | Install | Guide |
 | --- | --- | --- |
-| **NSH app / AI chat UI** (`<MermaidViewer>`, `<TextView>`, streaming, SVG/PNG export) | `nsh add github:2fa0/nsh-mermaid@0.9.0` | [NSH Integration Guide](docs/nsh.md) |
-| **Headless Rust crate** (SVG, Data URI, PNG, terminal Unicode/ASCII) | `nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.9.0", default-features = false, features = ["fast"] }` | [Rust Quick Start](docs/quickstart-rust.md) |
+| **NSH app / AI chat UI** (`<MermaidViewer>`, `<TextView>`, streaming, SVG/PNG export) | `nsh add github:2fa0/nsh-mermaid@0.10.0` | [NSH Integration Guide](docs/nsh.md) |
+| **Headless Rust crate** (SVG, Data URI, PNG, terminal Unicode/ASCII) | `nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", default-features = false, features = ["fast"] }` | [Rust Quick Start](docs/quickstart-rust.md) |
 | **Standalone CLI / worker** (terminal preview, CI export, Go / Python / Node.js) | Download [GitHub Releases](https://github.com/2fa0/nsh-mermaid/releases) or `--features "fast,cli,png"` | [CLI & Worker Guide](docs/cli.md) |
 
 - **Text as outlines on demand**: `to_outlined_svg()` / `--outline-text` / `"outlineText": true` turn every `<text>` into glyph paths taken from the rendering host's fonts, so a viewer that ships no CJK face (iOS 18+ moved its Chinese font out of the directories a rasterizer scans) still draws the labels; a character no installed font covers is reported instead of silently dropped.
@@ -88,7 +88,7 @@ export function DiagramCard({ code }: { code: string }) {
 
 ```toml
 [dependencies]
-nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.9.0", default-features = false, features = ["fast"] }
+nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", default-features = false, features = ["fast"] }
 ```
 
 ```rust

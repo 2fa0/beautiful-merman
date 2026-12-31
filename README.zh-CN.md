@@ -23,7 +23,7 @@
 
 ---
 
-> 当前源码使用 NSH 0.12，支持[原生画布和节点事件](docs/nsh.md#native-canvas)、[MDLB 导出](docs/cli.md#mdlb)、Mermaid 12/13 输入语义选择和 Shoal 自定义曲线。以下 0.9.0 发布包不含这些改动。
+> `0.10.0` 已升级到 NSH 0.12，新增[原生画布和节点事件](docs/nsh.md#native-canvas)、[MDLB 导出](docs/cli.md#mdlb)、Mermaid 12/13 输入语义选择、Shoal 自定义曲线与独立轻量 Worker 构建。
 
 ## 按场景接入
 
@@ -31,8 +31,8 @@
 
 | 使用场景 | 安装方式 | 详细文档 |
 | --- | --- | --- |
-| **NSH 原生应用 / AI 对话界面**（`<MermaidViewer>`、`<TextView>`、流式防抖、SVG/PNG 导出） | `nsh add github:2fa0/nsh-mermaid@0.9.0` | [NSH 集成指南](docs/nsh.md) |
-| **纯 Rust 无头库**（SVG、Data URI、PNG、终端 Unicode/ASCII） | `nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.9.0", default-features = false, features = ["fast"] }` | [Rust 快速开始](docs/quickstart-rust.md) |
+| **NSH 原生应用 / AI 对话界面**（`<MermaidViewer>`、`<TextView>`、流式防抖、SVG/PNG 导出） | `nsh add github:2fa0/nsh-mermaid@0.10.0` | [NSH 集成指南](docs/nsh.md) |
+| **纯 Rust 无头库**（SVG、Data URI、PNG、终端 Unicode/ASCII） | `nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", default-features = false, features = ["fast"] }` | [Rust 快速开始](docs/quickstart-rust.md) |
 | **独立 CLI / 跨语言 Worker**（命令行导出、Go / Python / Node.js 调用） | 下载 [GitHub Releases](https://github.com/2fa0/nsh-mermaid/releases) 或 `--features "fast,cli,png"` | [CLI 与 Worker 指南](docs/cli.md) |
 
 - **按需文本转轮廓**：`to_outlined_svg()` / `--outline-text` / `"outlineText": true` 把每个 `<text>` 换成按渲染机字体生成的字形轮廓，查看端没有中文字体也能画出标签（iOS 18 起中文字体不在光栅器扫描的目录里，`<text>` 中文会整段消失）；有字符无字形覆盖时报错而不是静默丢字。
@@ -88,7 +88,7 @@ export function DiagramCard({ code }: { code: string }) {
 
 ```toml
 [dependencies]
-nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.9.0", default-features = false, features = ["fast"] }
+nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", default-features = false, features = ["fast"] }
 ```
 
 ```rust

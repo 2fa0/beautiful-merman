@@ -69,7 +69,7 @@ fn display_cells(line: &str) -> Vec<(usize, char)> {
     let mut column = 0;
     for ch in line.chars() {
         cells.push((column, ch));
-        column += crate::ascii::canvas::char_display_width(ch);
+        column += crate::text_width::char_display_width(ch);
     }
     cells
 }

@@ -216,8 +216,21 @@ jobs:
         with:
           go-version-file: adapters/mygo/go.mod
           cache-dependency-path: adapters/mygo/go.sum
-      - run: cargo build --locked --no-default-features --features worker,fast --bin nsh-mermaid-worker
+      - name: Check standalone worker dependencies
+        run: |
+          cargo tree --locked -p nsh-mermaid-worker -e normal --prefix none --format '{p} {f}' > worker-deps.txt
+          grep -E '^merman .*all-diagrams(,| |$)' worker-deps.txt
+          if grep -E '^merman-ascii ' worker-deps.txt; then
+            echo "::error::Standalone worker includes the terminal renderer"
+            exit 1
+          fi
+      - run: cargo test --locked -p nsh-mermaid-worker
+      - name: Measure embedded worker
+        run: |
+          cargo build --locked --profile embedded -p nsh-mermaid-worker
+          bytes=$(wc -c < target/embedded/nsh-mermaid-worker-embedded)
+          echo "macOS embedded worker ($RUNNER_ARCH) — $bytes bytes" >> "$GITHUB_STEP_SUMMARY"
       - run: |
-          export NSH_MERMAID_WORKER="$PWD/target/debug/nsh-mermaid-worker"
+          export NSH_MERMAID_WORKER="$PWD/target/embedded/nsh-mermaid-worker-embedded"
           (cd sdk/go && go test -race ./...)
           (cd adapters/mygo && go test -race ./...)

@@ -31,13 +31,13 @@ Built for [Native Shell (NSH)](https://nsh.dev/) and AI agent chat UIs, and usab
 - [AI Agent Integration Skill (`SKILL.md`)](https://github.com/2fa0/nsh-mermaid/blob/main/SKILL.md)
 - [中文 README](https://github.com/2fa0/nsh-mermaid/blob/main/README.zh-CN.md)
 
-## Install (0.9.0)
+## Install (0.10.0)
 
 Requires **Rust 1.97+**. No browser or Node.js runtime.
 
-- **NSH app (TSX / Rust):** `nsh add github:2fa0/nsh-mermaid@0.9.0`
+- **NSH app (TSX / Rust):** `nsh add github:2fa0/nsh-mermaid@0.10.0`
 - **Headless Rust crate:**
   ```toml
-  nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.9.0", default-features = false, features = ["fast"] }
+  nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", default-features = false, features = ["fast"] }
   ```
 - **Standalone CLI / worker:** download from [GitHub Releases](https://github.com/2fa0/nsh-mermaid/releases) or build with `--features "fast,cli,png"`.

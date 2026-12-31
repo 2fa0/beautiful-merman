@@ -108,6 +108,7 @@ pub(crate) fn renderer() -> &'static Renderer {
     })
 }
 
+#[cfg(not(standalone_worker))]
 pub(crate) fn terminal_renderer(
     limits: &RenderLimits,
     policy: merman::CompatibilityPolicy,

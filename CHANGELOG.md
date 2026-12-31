@@ -1,22 +1,23 @@
 # 变更记录
 
-语义化版本。`0.4.0` 是破坏性升级：`MermaidViewProps` 从 23 个字段扩到 31 个，`ViewState::content` 改为接收 `&Commit`。`0.5.0` 同样是破坏性升级：`ViewContent::Diagram` 与 `ViewState` 改为持有 `Arc<RenderedDiagram>`。`0.6.0` 是破坏性升级：`RenderError` 细分超限/超时/取消变体，`MermaidViewProps` 从 33 个字段扩到 34 个。`0.7.0` 是破坏性升级：`RenderError` 与 `RenderLimits` 标为 `#[non_exhaustive]`。`0.8.0` 是破坏性升级：`RenderedDiagram` 字段改为只读访问器并按需生成 Data URI，`AsciiRenderOptions` 新增 `limits` 字段。`0.9.0` 是破坏性升级：`RenderOptions` 与 `RenderOptionOverrides` 新增 `layout` / `curve` 字段并标为 `#[non_exhaustive]`，`MermaidViewProps` 从 34 个字段扩到 36 个，NSH 依赖升到 `0.11`（`nsh` 要求 `>=0.11`）。
+语义化版本。`0.4.0` 是破坏性升级：`MermaidViewProps` 从 23 个字段扩到 31 个，`ViewState::content` 改为接收 `&Commit`。`0.5.0` 同样是破坏性升级：`ViewContent::Diagram` 与 `ViewState` 改为持有 `Arc<RenderedDiagram>`。`0.6.0` 是破坏性升级：`RenderError` 细分超限/超时/取消变体，`MermaidViewProps` 从 33 个字段扩到 34 个。`0.7.0` 是破坏性升级：`RenderError` 与 `RenderLimits` 标为 `#[non_exhaustive]`。`0.8.0` 是破坏性升级：`RenderedDiagram` 字段改为只读访问器并按需生成 Data URI，`AsciiRenderOptions` 新增 `limits` 字段。`0.9.0` 是破坏性升级：`RenderOptions` 与 `RenderOptionOverrides` 新增 `layout` / `curve` 字段并标为 `#[non_exhaustive]`，`MermaidViewProps` 从 34 个字段扩到 36 个，NSH 依赖升到 `0.11`（`nsh` 要求 `>=0.11`）。`0.10.0` 是破坏性升级：Merman 升到 `0.14.0`（默认移除 ELK 与 `rough-svg`），NSH 升到 `0.12`（`nsh` 要求 `>=0.12`），`MermaidViewProps` 从 36 个字段扩到 39 个，`AsciiRenderOptions` 新增 `compatibility` 字段。
 
-## Unreleased
-
-- 原生组件与测试依赖升级到 NSH 0.12。新增 `compatibility`、`nativeCanvas`、`onNodePress`，完整构造 `AsciiRenderOptions` 的调用方也需要补充 `compatibility`。
-- Shoal 支持全部 12 种曲线，仍使用固定间距。Rust、CLI、Worker 和 TSX 支持选择 Mermaid 输入语义并导出 MDLB。PNG 和文字轮廓导出使用 fonttide 查询本机字体。
-- 原生画布按需启用，支持节点悬停、选中和点击事件。暂不支持的场景回退到 SVG。
+## 0.10.0 — 2026-12-31
 
 ### 破坏性变更与迁移
 
-- **依赖升级到 Merman 0.14.0**：`merman` 从 `0.12.4` 升到 `0.14.0`（显式启用 `ascii`、`layout-dagre`、`parity-svg`，默认移除 EPL-2.0 ELK 与 `rough-svg`，并随上游清理 `rustybuzz` RUSTSEC-2026-0206 及非 math `ttf-parser` RUSTSEC-2026-0192）。因公开 API 重新导出了 `merman::OperationControl`，且默认移除了 ELK / `rough-svg`，此变更将在下一主/次版本发布。
+- **依赖升级到 Merman 0.14.0**：`merman` 从 `0.12.4` 升到 `0.14.0`（显式启用 `ascii`、`layout-dagre`、`parity-svg`、`draw-list`，默认移除 EPL-2.0 ELK 与 `rough-svg`，并随上游清理 `rustybuzz` RUSTSEC-2026-0206 及非 math `ttf-parser` RUSTSEC-2026-0192）。因公开 API 重新导出了 `merman::OperationControl`，且默认移除了 ELK / `rough-svg`，下游依赖需同步适配。
+- **依赖升级到 NSH 0.12**：`nsh-core`、`nsh-testing`、`nsh-engine` 升到 `0.12.0`，`nsh.json` 的 `nsh` 改为 `>=0.12`。`MermaidViewProps` 从 36 个字段扩到 39 个（新增 `compatibility`、`native_canvas`、`on_node_press`）；逐字段构造结构体字面量的调用方需补 `..Default::default()`。
+- **`AsciiRenderOptions` 新增 `compatibility` 字段**：完整构造 `AsciiRenderOptions` 的调用方需要补充 `compatibility`（或改用 `AsciiRenderOptions::default()`）。
 
 ### 新增与变更
 
+- **独立轻量 Worker 包（`nsh-mermaid-worker`）**：发布用 Worker 拆为独立 workspace 成员构建，保留 Merman 全部默认图表类型，移除终端渲染（`merman-ascii`）依赖。Rust 库和 CLI 的 ASCII 接口保持不变。
+- **原生画布与节点事件**：按需启用 `nativeCanvas` 或 `onNodePress`，在 NSH Canvas 上回放 MDLB 场景，支持节点悬停、选中和点击事件；暂不支持的场景回退到 SVG。
+- **Mermaid 输入语义、MDLB 与 Shoal 曲线**：Rust、CLI、Worker 和 TSX 支持选择 Mermaid 12/13 输入语义（`compatibility` / `--compatibility`）并导出 MDLB；Shoal 支持全部 12 种曲线，仍使用固定间距。
+- **PNG 与文字轮廓字体查询**：PNG 和文字轮廓导出改用 `fonttide` 查询本机字体。
 - **文本转轮廓（`outline` 模块 / `--outline-text` / `"outlineText"`）**：把 SVG 里的 `<text>` 换成按渲染机字体生成的字形轮廓，查看端不再依赖自身字体（iOS 18 起中文字体不在光栅器扫描的目录里，`<text>` 中文会整段消失）。库侧新增 `RenderedDiagram::to_outlined_svg` / `to_outlined_svg_with`、`OutlineOptions` 与 `OutlineError`，随 `png` feature 提供；CLI `render` 新增 `--outline-text`，JSON / Worker 请求新增 `outlineText` 字段。仅限 SVG，与 `interactive`、`cssVars` 互斥（`errorCode: "outline_conflict"`）；有字符无字形覆盖时报错（`errorCode: "outline_failed"`）而不是静默丢字；未启用 `png` 的构建返回 `errorCode: "outline_unsupported"`。
-- Merman 0.14.0 支持在终端绘制象限图，ER 图按列显示属性并用 Unicode 符号表示关系。适配 Shoal 新的箭头标记 ID，切换 CSS 主题时保留 `linkStyle` 指定的颜色。
-- **Merman 0.14.0 渲染管线适配**：Compact SVG 与终端 ASCII/Unicode 扩展至全 35 种图表（含新增 JSON/YAML 与 `c4-beta`）；`engine.rs` 切换为 `fast_defaults()` / `parity_v12_defaults()` + `engine.default_svg_request()` 路径，且 `FlowchartLayout::Auto` 检测到源码含任意 `flowchart` 配置时自动使用 Dagre 作为站点默认布局。
+- **Merman 0.14.0 渲染管线适配**：Compact SVG 与终端 ASCII/Unicode 扩展至全 35 种图表（含新增 JSON/YAML 与 `c4-beta`）；终端支持绘制象限图，ER 图按列显示属性并用 Unicode 符号表示关系；适配 Shoal 新的箭头标记 ID，切换 CSS 主题时保留 `linkStyle` 指定的颜色；`engine.rs` 切换为 `fast_defaults()` / `parity_v12_defaults()` + `engine.default_svg_request()` 路径，且 `FlowchartLayout::Auto` 检测到源码含任意 `flowchart` 配置时自动使用 Dagre 作为站点默认布局。
 
 ## 0.9.0 — 2026-12-24
 

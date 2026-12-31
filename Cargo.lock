@@ -2556,7 +2556,7 @@ dependencies = [
 
 [[package]]
 name = "nsh-mermaid"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "fonttide",
  "merman",
@@ -2566,6 +2566,17 @@ dependencies = [
  "png",
  "quick-xml",
  "resvg",
+ "serde",
+ "serde_json",
+ "svgtypes",
+]
+
+[[package]]
+name = "nsh-mermaid-worker"
+version = "0.10.0"
+dependencies = [
+ "merman",
+ "quick-xml",
  "serde",
  "serde_json",
  "svgtypes",

@@ -61,6 +61,7 @@
 //!
 //! Every entry point shows up as a re-export below; the modules explain them in depth.
 
+#[cfg(not(standalone_worker))]
 pub mod ascii;
 pub mod cache;
 pub mod debounce;
@@ -77,6 +78,7 @@ pub mod preprocess;
 pub mod render_task;
 pub mod stream;
 pub mod svg;
+mod text_width;
 pub mod theme;
 pub mod xychart;
 
@@ -85,6 +87,7 @@ pub mod component;
 #[cfg(feature = "nsh")]
 mod native;
 
+#[cfg(not(standalone_worker))]
 pub use ascii::{
     AsciiRenderOptions, AsciiTheme, ColorMode, detect_color_mode, diagram_colors_to_ascii_theme,
     render_mermaid_ascii, render_mermaid_ascii_controlled,

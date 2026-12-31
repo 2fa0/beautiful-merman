@@ -1,5 +1,9 @@
 //! Small NDJSON entry point. Keep the same request limits and wire format as the CLI.
 
+// The private package uses distinct target names to avoid workspace output collisions.
+#[cfg(standalone_worker)]
+extern crate nsh_mermaid_embedded as nsh_mermaid;
+
 #[allow(dead_code)] // Shared budgets and deadlines, without the file command parser.
 mod args;
 #[allow(dead_code)] // The one-shot entry point is only used by the full CLI.

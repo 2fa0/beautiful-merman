@@ -12,10 +12,12 @@
 从源码构建轻量版需要在仓库根目录运行以下命令。
 
 ```sh
-cargo build --locked --profile embedded --no-default-features --features worker,fast --bin nsh-mermaid-worker
-export NSH_MERMAID_WORKER="$PWD/target/embedded/nsh-mermaid-worker"
+cargo build --locked --profile embedded -p nsh-mermaid-worker
+export NSH_MERMAID_WORKER="$PWD/target/embedded/nsh-mermaid-worker-embedded"
 "$NSH_MERMAID_WORKER" --capabilities
 ```
+
+单独构建 `nsh-mermaid-worker` 可保留 Merman 默认支持的全部图表类型，同时省去终端渲染依赖。发布包沿用 `nsh-mermaid-worker` 文件名。根包的 `worker` feature 仍可用，它与 Rust 库和 CLI 共享 ASCII 支持。
 
 指定 `--target` 时，产物在 `target/<目标三元组>/embedded/`。旧的 `--profile xylring` 继续可用。两个紧凑配置都采用 `panic=abort`，渲染器 panic 会结束进程。
 

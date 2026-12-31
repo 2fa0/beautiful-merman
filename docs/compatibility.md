@@ -91,14 +91,14 @@ NSH 应用（需要原生组件和 `theme="auto"` 跟随深浅色）：
 
 ```toml
 [dependencies]
-nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.9.0" }
+nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0" }
 ```
 
 纯 Rust 无头调用（不需要 NSH 运行时；要 PNG 再加 `png`）：
 
 ```toml
 [dependencies]
-nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.9.0", default-features = false, features = ["fast", "png"] }
+nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.10.0", default-features = false, features = ["fast", "png"] }
 ```
 
 两段分开写是有意的：同一份 `[dependencies]` 里放两行 `nsh-mermaid` 会重复键，复制过来直接编译失败。
@@ -139,9 +139,17 @@ nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.9.0", defa
 - `--layout shoal` 与 `--node-spacing` / `--layer-spacing` 互斥：Shoal 布局固定间距，同时传入会以用法错误（退出码 `2`）报错，JSON 与 Worker 请求（无论是否 `strict`）返回 `errorCode: "layout_conflict"`。
 - `MermaidBridge` 的导出入口（`get_svg` / `export_png_base64`）对未知的 `layout` / `curve` 名字直接返回错误，不再静默回落；`<MermaidDiagram>` / `<MermaidViewer>` 的 `layout` / `curve` 属性仍与 `theme` 一致，宽松处理（未知名字回落到 `auto` / 无曲线）。
 
+### 0.10.0
+
+- `merman` 升级到 `0.14.0`（默认移除 ELK 与 `rough-svg`），`nsh-core` / `nsh-testing` / `nsh-engine` 升级到 `0.12.0`（`nsh.json` 要求 `nsh >=0.12`）。
+- `MermaidViewProps` 从 36 个字段扩到 39 个，新增 `compatibility`、`native_canvas`、`on_node_press`（TSX 对应 `compatibility` / `nativeCanvas` / `onNodePress`）；逐字段字面量需补 `..Default::default()`。
+- `AsciiRenderOptions` 新增 `compatibility` 字段；完整结构体字面量构造需补该字段（或改用 `AsciiRenderOptions::default()`）。
+- 发布用轻量 Worker 拆为独立 workspace 成员 `nsh-mermaid-worker`，保留 Merman 全部默认图表类型并移除 `merman-ascii` 依赖；根包与 CLI 的终端渲染接口保持不变。
+- 新增 MDLB 导出、原生 Canvas 回放、Mermaid 12/13 输入语义选择、文本转轮廓（`to_outlined_svg` / `--outline-text` / `"outlineText"`）与 Shoal 12 种曲线；PNG 与文字轮廓导出使用 `fonttide` 查询本机字体。
+
 ### 关于 1.0 前的 API 稳定性
 
-`nsh-mermaid` 目前只以 Git tag 发布，尚未上传 crates.io，所以不存在 Cargo 版本约束的自动升级问题：升级就是把 `tag` 从 `0.8.0` 改成 `0.9.0`，再按上面的说明调整 `RenderOptions` / `RenderOptionOverrides` / `MermaidViewProps` 的构造方式。
+`nsh-mermaid` 目前只以 Git tag 发布，尚未上传 crates.io，所以不存在 Cargo 版本约束的自动升级问题：升级就是把 `tag` 从 `0.9.0` 改成 `0.10.0`，再按上面的说明调整 `MermaidViewProps` / `AsciiRenderOptions` 的构造方式。
 
 ## 发现差异怎么办
 

@@ -1,0 +1,29 @@
+# Build this package separately so Cargo does not unify merman/ascii with the CLI.
+[package]
+name = "nsh-mermaid-worker"
+version.workspace = true
+edition = "2024"
+publish = false
+
+[lib]
+name = "nsh_mermaid_embedded"
+path = "../src/lib.rs"
+doctest = false
+
+[[bin]]
+name = "nsh-mermaid-worker-embedded"
+path = "../src/bin/nsh-mermaid-cli/worker.rs"
+
+[features]
+default = ["fast"]
+fast = []
+
+[dependencies]
+merman.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+quick-xml.workspace = true
+svgtypes.workspace = true
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("nsh", "png"))'] }

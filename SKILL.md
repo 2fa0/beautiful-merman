@@ -1,217 +1,108 @@
 ---
 name: nsh-mermaid
-description: 帮助开发者接入和使用 nsh-mermaid（纯 Rust Mermaid 渲染引擎，零 WebView/浏览器/Node.js）。当用户需要在 NSH 原生应用（TSX/Rust）、纯 Rust 项目、CLI 工具或跨语言（Go/Python/Node.js 等）项目中渲染 Mermaid 图表（SVG、PNG、终端 Unicode/ASCII）、接入 AI 流式 Markdown 图表、配置主题/预算/导出，或从 0.8 升级到 0.9 时使用。Integrate and use nsh-mermaid for native SVG, PNG, terminal ASCII/Unicode Mermaid rendering in NSH apps, headless Rust, CLI, or NDJSON workers.
+description: 接入、升级或排查 nsh-mermaid。适用于 NSH 原生界面与流式 Markdown、无头 Rust、CLI 导出、Go/MyGo 或跨语言 NDJSON Worker，以及 SVG、PNG、终端字符画和 MDLB 绘制问题。仅编写 Mermaid 图表语法时无需此技能。
 ---
 
-# nsh-mermaid 接入指南
+# nsh-mermaid 接入与排查
 
-`nsh-mermaid`（当前版本 `0.9.0`）是纯 Rust 的 Mermaid 图表引擎，输出 `resvg` 兼容 SVG、PNG 与终端 Unicode/ASCII 字符画，不依赖浏览器或 Node.js。构建需要 **Rust 1.97+**（`rust-version` 为整包级声明，不随 feature 降级）。
+## 先核对版本和宿主
 
-## 1. 按场景选择接入路径
+先看宿主的依赖声明、锁文件或实际二进制。保留已有依赖来源和版本选择，按需打开下表中的文档。
 
-先确认开发者的宿主环境，再选对应路径，不要混用 NSH 与纯无头依赖配置：
+- **Git 标签 `0.10.0`（当前工作区）** 使用 NSH 0.12 和 Merman 0.14。安装该标签可用 `nsh add github:2fa0/nsh-mermaid@0.10.0`。下文的独立 Worker、MDLB、原生画布、文字轮廓和输入语义选项均已包含在该版本中；升级前查 [变更记录](CHANGELOG.md)。
+- **Git 标签 `0.9.0` 及更早版本** 使用 NSH 0.11 和 Merman 0.12.4。旧版 CLI 已有 `--worker`，不要据此推断它支持新版协议字段。
+- 构建根包需要 Rust 1.97+。核对 [Cargo.toml](Cargo.toml)、[NSH 清单](nsh.json) 和宿主实际启用的 features。已有同名依赖时修改原条目。
 
-| 场景 | 安装方式 | 核心入口 | 深入文档 |
-| --- | --- | --- | --- |
-| **NSH 应用（TSX / AI 对话界面）** | `nsh add github:2fa0/nsh-mermaid@0.9.0` | `<MermaidViewer>`、`createMermaidCodeBlockRenderer`、`<MermaidDiagram>`、`MermaidBridge` | [docs/nsh.md](docs/nsh.md) |
-| **NSH 应用（Rust UI 树）** | `nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.9.0" }`（默认开 `nsh,fast`） | `mermaid_view()` | [docs/nsh.md](docs/nsh.md) |
-| **纯 Rust 无头库** | `nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.9.0", default-features = false, features = ["fast"] }`（需 PNG 再加 `"png"`） | `render_mermaid`、`RenderedDiagram::to_png`、`render_mermaid_ascii` | [docs/quickstart-rust.md](docs/quickstart-rust.md) |
-| **独立 CLI / 跨语言 Worker** | 下载 [GitHub Releases](https://github.com/2fa0/nsh-mermaid/releases) 或 `--no-default-features --features "fast,cli,png"` | `nsh-mermaid-cli render`、`nsh-mermaid-cli --worker` | [docs/cli.md](docs/cli.md) |
+| 宿主或任务 | 入口 | 需要细节时查阅 |
+| --- | --- | --- |
+| NSH、AI 对话或原生 UI | `MermaidViewer`、`MermaidDiagram`、`mermaid_view()` | [NSH 接入](docs/nsh.md) |
+| 无头 Rust、终端渲染 | `render_mermaid`、`render_mermaid_ascii` | [Rust 快速入门](docs/quickstart-rust.md) |
+| 文件转换、管道、PNG、文字转路径 | `nsh-mermaid-cli render` | [CLI 参数与诊断](docs/cli.md) |
+| Go、MyGo、其他语言常驻渲染 | 独立 Worker 或完整 CLI 的 `--worker` | [嵌入指南](docs/embedding.md)、[协议 v1](protocol/v1.schema.json) |
 
-> 不要在同一个 `[dependencies]` 下写两行 `nsh-mermaid`，否则 Cargo 会报 `duplicate key`。
+## NSH 与流式 Markdown
 
----
+从 `nsh-mermaid/tsx` 导入组件。需要工具栏、缩放和导出时选 `MermaidViewer`，只展示图表用 `MermaidDiagram`。Rust UI 保留默认的 `nsh,fast`。
 
-## 2. NSH 应用接入（TSX & Rust）
-
-### 2.1 Markdown 消息流接入 `<TextView>`
-
-适合 AI 对话消息：自动识别 ` ```mermaid ` / ` ```mmd ` 围栏并处理流式防抖。
+给 `nsh/base` 的 `TextView` 接入流式消息时，传入完整 Markdown，让适配器识别 `mermaid` 和 `mmd` 围栏。直接调用图表组件或渲染接口时只传围栏内的源码。
 
 ```tsx
 import { TextView } from "nsh/base";
 import { createMermaidCodeBlockRenderer } from "nsh-mermaid/tsx";
 
-export function AssistantMessage({
-  markdown,
-  messageId,
-  isStreaming,
-}: {
-  markdown: string;
-  messageId: string;
-  isStreaming: () => boolean;
-}) {
+function Message(props: { markdown: string; id: string; streaming: () => boolean }) {
   const renderCodeBlock = createMermaidCodeBlockRenderer({
-    streaming: isStreaming,
-    streamIdPrefix: messageId,
-    // viewer: false 可改为无工具栏的 <MermaidDiagram>
-    // renderFallback: (block) => <MyCodeHighlighter block={block} />,
-    diagramProps: {
-      borderRadius: 8,
-      strokeWidth: 1.5,
-    },
+    streamIdPrefix: props.id,
+    streaming: props.streaming,
   });
-
-  return <TextView markdown={markdown} renderCodeBlock={renderCodeBlock} />;
+  return <TextView markdown={props.markdown} renderCodeBlock={renderCodeBlock} />;
 }
 ```
 
-接入 `<TextView>` 时注意三点：
+- 消息前缀只能隔离不同消息。同一消息有多个同首行图表时，提供稳定的块 ID、索引或 `streamId` 回调。保留宿主的代码高亮时，用 `renderFallback` 处理其他语言。
+- 默认复制和导出操作需要宿主的 `clipboard` 权限。也可分别提供 `onCopySource`、`onExportSvg`、`onExportPng`。导出 PNG 前检查 `getMermaidCapabilities().png`。
+- 默认显示 SVG。设置 `nativeCanvas` 或提供 `onNodePress` 启用画布，显式 `nativeCanvas={false}` 可关闭。自研 XY 图、显式 `padding`、部分样式和图元会回退到 SVG，此时没有节点事件。事件的 `index` 仅对本次绘制有效，`id` 可能为 `null`。
 
-1. **多图身份隔离**：单条消息包含多张图且首行相同（例如都以 `flowchart LR` 开头）时，默认首行锚点会冲突。让 Markdown 层传入 `blockId` / `index`，或显式传入 `streamId: (block) => ...`。
-2. **非 Mermaid 代码块回退**：`renderCodeBlock` 会接管所有语言的代码块，默认仅提供等宽横向滚动卡片（无语法高亮）。需要语法高亮时必须传入 `renderFallback`。
-3. **剪贴板权限**：使用 `<MermaidViewer>` 默认的复制源码 / 默认 SVG 与 PNG 导出行为时，宿主 `nsh.json` 必须配置 `"capabilities": { "clipboard": true }`；自定义 `onCopySource` / `onExportSvg` / `onExportPng` 则不需要。
+## 无头 Rust
 
-### 2.2 独立卡片、流式控制与按需导出
+关闭默认 features，按需开启 `fast`。例如宿主与本仓库同级时，在已有的 `[dependencies]` 下使用以下条目。
 
-- **带工具栏**（缩放、全屏、源码切换、导出、错误恢复栏）：用 `<MermaidViewer code={code} />`。
-- **无工具栏轻量视图**：用 `<MermaidDiagram code={code} streaming={isGenerating} streamId={blockId} streamVersion={revision} debounceMs={150} fit="contain" maxWidth={480} />`。
-- **按需导出**（避免每次渲染跨 QuickJS 桥传整段 SVG）：
+```toml
+nsh-mermaid = { path = "../nsh-mermaid", default-features = false, features = ["fast"] }
+```
 
-```tsx
-import {
-  exportMermaidPngBase64,
-  exportMermaidSvg,
-  getMermaidCapabilities,
-} from "nsh-mermaid/tsx";
+```rust
+use nsh_mermaid::{AsciiRenderOptions, RenderOptions, render_mermaid, render_mermaid_ascii};
 
-const caps = getMermaidCapabilities(); // { png: boolean }
-const svg = await exportMermaidSvg(code, { theme: "tokyo-night", transparent: true });
-if (caps.png) {
-  const pngDataUri = await exportMermaidPngBase64(code, 2, {
-    theme: "tokyo-night",
-    transparent: false,
-  });
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let source = "flowchart LR\nA[输入] --> B[输出]";
+    let diagram = render_mermaid(source, &RenderOptions::default())?;
+    println!("{} × {}", diagram.width(), diagram.height());
+    std::fs::write("diagram.svg", diagram.svg())?;
+    println!("{}", render_mermaid_ascii(source, &AsciiRenderOptions::default())?);
+    Ok(())
 }
 ```
 
-- **Rust 原生组件**：`nsh_mermaid::mermaid_view().code(...).light_theme("github-light").dark_theme("tokyo-night").transparent(false)`。
+- 使用 builder 或 `Default` 构造选项。通过访问器读取结果，按需调用 `diagram.to_data_uri()`。根包关闭默认 features 后仍可渲染终端字符画，纯 ASCII 用 `.use_ascii(true)`。
+- 开启 `png` 后可调用 `diagram.to_png(2.0)` 或 `diagram.to_outlined_svg()`。缺字时检查渲染机字体，用 `PngOptions` 或 `OutlineOptions` 的 `with_font_files` 补充。CSS 变量模式不能用于 PNG。
+- 需要绘制指令时用 `render_draw_list_binary(source, &options)`。排查语法错误时用 `diagnose(source)`。主题可用 `RenderOptions::with_theme`、`RenderOptions::mono` 或 `from_shiki_theme_json`。
 
----
+## 选择可执行文件
 
-## 3. 纯 Rust 无头引擎接入
+在仓库根目录按需执行对应命令。单独构建轻量包，避免 Cargo 在联合构建时合并 CLI 的 `merman/ascii` 依赖。
 
-### 3.1 SVG 与 Data URI
+```sh
+# 文件、终端、PNG、轮廓化和常驻协议
+cargo build --locked --release --no-default-features --features fast,cli,png --bin nsh-mermaid-cli
+target/release/nsh-mermaid-cli render examples/sample.mmd --format svg
 
-```rust
-use nsh_mermaid::{MermaidTheme, RenderOptions, render_mermaid};
-
-let options = RenderOptions::with_theme(MermaidTheme::TokyoNight).transparent(true);
-let diagram = render_mermaid("flowchart LR\n  A[输入] --> B[渲染] --> C[完成]", &options)?;
-
-let svg: &str = diagram.svg();
-let (w, h) = (diagram.width(), diagram.height());
-let data_uri: String = diagram.to_data_uri(); // 按需生成
+# 由宿主监督的常驻子进程
+cargo build --locked --profile embedded -p nsh-mermaid-worker
+export NSH_MERMAID_WORKER="$PWD/target/embedded/nsh-mermaid-worker-embedded"
+"$NSH_MERMAID_WORKER" --capabilities
 ```
 
-### 3.2 PNG 导出（需开启 `png` feature）
+- 发布包内的轻量文件名为 `nsh-mermaid-worker`。根包的 `--features worker,fast` 仍保留终端依赖。轻量包保留 Merman 全部默认图表类型，支持 SVG 和 MDLB。需要 PNG 文件或 portable SVG 时选启用 `png` 的完整 CLI。
+- CLI 文件模式用 `-o` 指定新路径，已有文件不会被覆盖。`--outline-text` 仅限 SVG，与 `--interactive`、`--css-vars` 互斥。终端输出用 `--format unicode` 或 `--format ascii`。
+- 完整 CLI 的 release 构建可捕获渲染 panic。`embedded` 采用 `panic=abort`，宿主需处理子进程退出、当前请求失败和后续重启。Go 优先复用 [Go SDK](sdk/go) 与 [MyGo 适配器](adapters/mygo)，退出时关闭客户端。
 
-```rust
-use nsh_mermaid::PngOptions;
+## Worker 协议与回退
 
-// 默认 2 倍分辨率（上限 16 MP）
-let png_bytes = diagram.to_png(2.0)?;
+先运行 `--capabilities` 检查 `protocolVersion`、`formats`、`svgProfiles`、`cancel` 和限制，再用 `--worker` 启动常驻进程。每行写一个 UTF-8 JSON 对象并刷新，按 ID 匹配回复。以下两行可分别用于验证原生 SVG 和 MDLB。
 
-// 容器缺少中文字体时显式加载字体并检查缺失字体栈
-let png_opts = PngOptions::default().with_font_files(["/path/NotoSansCJKsc-Regular.otf"]);
-let missing: Vec<String> = diagram.missing_font_families(&png_opts);
-let png_bytes = diagram.to_png_with(2.0, &png_opts)?;
+```jsonl
+{"protocolVersion":1,"id":1,"code":"flowchart LR\nA-->B","output":"svg","svgProfile":"native","strict":true}
+{"protocolVersion":1,"id":2,"code":"flowchart LR\nA-->B","format":"mdlb","strict":true}
 ```
 
-### 3.3 终端 Unicode / ASCII 渲染
+- 先检查 `ok`。SVG 默认返回 `dataUri`，指定 `output: "svg"` 后读取 `svg`、`width`、`height`。`web` 是默认配置，`native` 保留文字，`portable` 转为路径。后两者拒绝自定义 CSS、CSS 变量和交互。
+- MDLB 读取 `dataUri`，解码后以 `MDLB` 开头，尺寸在 viewport 中。省略 `output`、`svgProfile` 和 SVG 后处理参数，包括 `padding`、`strokeWidth`、`borderRadius`。若场景不支持 MDLB，可改用 SVG。按[兼容性样例](docs/compatibility.md)验证目标图表，分别测试所需输出格式。
+- Worker 串行渲染。需要及时取消时只保留一个在途请求，使用唯一整数 ID，另起一行发 `{"cancel":1}`。控制帧没有独立回复，丢弃过期结果。严格模式下取消和超时都可能返回 `render_cancelled`。
+- 失败时读取 `error` 和可用的 `errorCode`、`line`、`column`。非法 JSON 或超长行可能没有 ID。请求上限 8 MiB，响应上限 32 MiB，单次渲染超时上限 30 秒。
 
-无需额外 feature，默认输出 Unicode 线框并遵守 128 KiB 源码 / 1,000 展开边 / 2 秒预算：
+## 交付前核对
 
-```rust
-use nsh_mermaid::{AsciiRenderOptions, ColorMode, RenderBudget, render_mermaid_ascii};
-
-let opts = AsciiRenderOptions::default()
-    .use_ascii(false)
-    .color_mode(ColorMode::Auto)
-    .limits(RenderBudget::Confirmed.limits());
-let text = render_mermaid_ascii(source, &opts)?;
-```
-
-需要取消或自定义截止时间时，调用 `render_mermaid_ascii_controlled(source, &opts, &control)`（传入的 `OperationControl` 会接管超时）。
-
-### 3.4 主题、XY Chart 与诊断
-
-- **内置主题**：`auto`（浅色 `tokyo-night-light` / 深色 `tokyo-night`）、15 套现代主题（`zinc-light`、`github-light`、`tokyo-night-light`、`catppuccin-latte`、`nord-light`、`solarized-light`、`zinc-dark`、`github-dark`、`tokyo-night`、`tokyo-night-storm`、`catppuccin-mocha`、`nord`、`solarized-dark`、`dracula`、`one-dark`）与 5 套经典预设（`default`、`dark`、`forest`、`neutral`、`base`）。
-- **Mono 双色模式**：Rust 用 `RenderOptions::mono("#0a1628", "#60a5fa")`；TSX 用 `theme="base"` 配 `colors={{ bg: "#0a1628", fg: "#60a5fa" }}`。
-- **VS Code / Shiki 主题直读**：Rust 用 `from_shiki_theme_json(&json)`（支持 JSONC 注释、尾逗号、8 位 Alpha）；TSX 用 `fromShikiTheme(theme)`。
-- **浏览器端 CSS 变量换肤**：`RenderOptions::color_mode(SvgColorMode::CssVars)`。注意该模式**不能**用于 PNG 光栅化（会返回 `PngError::CssVariables`）。
-- **XY Chart**：默认走原生管线（`.interactive(true)` 开启纯 CSS 悬停气泡）；需与 Mermaid v12 逐像素比对时设 `.xychart_native(false)`。
-- **结构化语法诊断**：调用 `nsh_mermaid::diagnose(source)` 获取 `line` / `column` / `help`。
-
----
-
-## 4. 独立 CLI 与跨语言 NDJSON Worker
-
-### 4.1 命令行文件 / 管道模式
-
-```bash
-# 按扩展名自动推断 SVG / PNG
-nsh-mermaid-cli render diagram.mmd -o diagram.svg
-nsh-mermaid-cli render diagram.mmd -o diagram.png --scale 2 --theme tokyo-night --transparent
-nsh-mermaid-cli render diagram.mmd -o cjk.png --font-file /path/NotoSansCJKsc-Regular.otf
-
-# stdin -> stdout 与终端字符画
-nsh-mermaid-cli render - --format svg < diagram.mmd > out.svg
-nsh-mermaid-cli render diagram.mmd --format unicode --color auto
-
-# 放宽大图预算（default | confirmed | offline）
-nsh-mermaid-cli render large.mmd -o large.svg --budget confirmed
-```
-
-CLI 参数与行为约束：
-
-- **不覆盖已有文件**：输出路径已存在时会直接报错退出。
-- **参数互斥与范围**：`--scale` / `--font-file` 仅限 PNG；`--color` 仅限终端输出；`--interactive` / `--css-vars` 仅限 SVG；`--shiki-theme` 与 `--theme` 互斥；`--css-vars` 必须搭配带色板的主题。
-- **退出码**：`0` 成功、`1` 渲染或 I/O 失败、`2` 用法错误。
-
-### 4.2 常驻 NDJSON Worker（推荐跨语言接入）
-
-Go / Python / Node.js / Swift 等宿主通过子进程 stdin / stdout 逐行收发 JSON，内置 panic 隔离与进程内 LRU 缓存：
-
-```bash
-nsh-mermaid-cli --worker
-```
-
-请求示例（推荐传 `"strict": true` 获取机器可读错误码与行列号）：
-
-```json
-{"id":"req-1","code":"flowchart LR\nA-->B","theme":"tokyo-night","transparent":true,"strict":true,"budget":"default"}
-```
-
-成功响应：
-
-```json
-{"id":"req-1","ok":true,"dataUri":"data:image/svg+xml;base64,...","width":182.0,"height":74.0}
-```
-
-失败响应包含 `ok: false`、`error`、`errorCode`（如 `invalid_json`、`request_too_large`、`unknown_theme`、`render_cancelled` 等）及可映射回原文的 `line` / `column`。单行协议上限为 8 MiB。
-
----
-
-## 5. 必须遵守的约束与常见踩坑
-
-编写或修改接入代码时，逐项核对以下规则：
-
-1. **0.9.0 API 变更（勿用旧写法）**：
-   - `RenderOptions` 与 `RenderOptionOverrides` 新增 `layout`（`FlowchartLayout`）与 `curve`（`EdgeCurve`）字段，并标记 `#[non_exhaustive]`：外部**不能**用结构体字面量构造，改用 `RenderOptions::default()` / `with_theme(...)` 配合 builder，或 `let mut o = RenderOptionOverrides::default(); o.layout = ...;`。
-   - `MermaidViewProps` 从 34 个字段扩到 36 个，新增 `layout` 与 `curve`（对应 TSX `layout` / `curve`）；用 `mermaid_view()` builder 无需改动，逐字段字面量需补 `..Default::default()`。
-   - 当前源码依赖 NSH `0.12`，`nsh.json` 要求 `nsh >= 0.12`；NSH 0.10 及更早的应用继续用 `0.8.0`。
-   - `--layout shoal` 与 `--node-spacing` / `--layer-spacing` 互斥（Shoal 固定间距），同时传入会报错；需要自定义间距就用 `--layout dagre`。
-2. **0.8.0 API 变更（勿用旧写法）**：
-   - `RenderedDiagram` 的 `svg` / `width` / `height` 是方法 `diagram.svg()` / `diagram.width()` / `diagram.height()`（另有 `svg_shared()`），不再是公开字段；Data URI 改为 `diagram.to_data_uri()`。
-   - `RenderError` 与 `RenderLimits` 均标记 `#[non_exhaustive]`：匹配 `RenderError` 必须以 `_ => ...` 兜底；不要用结构体字面量构造 `RenderLimits`，改用 `RenderBudget::Default/Confirmed/Offline.limits()` 或 `RenderOptions` builder。
-   - `RenderLimits::unlimited()` 已废弃，离线批处理改用 `RenderLimits::offline()`。
-   - `AsciiRenderOptions` 新增 `limits` 字段，优先用 builder 方法或补齐 `..Default::default()`。
-3. **分档预算与安全边界**：
-   - `default`：128 KiB 源码 / 4 MiB SVG / 500 节点 / 24 MP 画布 / 1,000 流程图展开边 / 2s（CLI 为 30s）。
-   - `confirmed`：512 KiB 源码 / 16 MiB SVG / 2,000 节点 / 96 MP 画布 / 4,000 流程图展开边 / 10s（CLI 为 30s）。
-   - `offline`：无上限，**仅用于可信离线输入**；面向不可信/外部 JSON 时宿主必须限制可选档位。
-   - TSX 的 `bypassLimits={true}`（以及 `<MermaidViewer>` 的「Render anyway」）是切到 `confirmed` 档，而非取消上限。
-4. **输入清洗**：只传纯 Mermaid 源码，去掉 Markdown 起止围栏（```` ```mermaid ```` / ```` ``` ````）。
-5. **图表类型支持边界**：SVG 支持流程图、时序图、类图、状态图、ER 图、饼图、甘特图、思维导图、XY 图与象限图；终端也支持 `quadrantChart`。完整支持矩阵见 [docs/compatibility.md](docs/compatibility.md)。
-6. **版本升级**：从 `0.8` 升 `0.9` 或排查历史破坏性变更，先查 [CHANGELOG.md](CHANGELOG.md)。
+- 输入语义默认 `v13`，旧语义选 `compatibility: "v12"`。独立选择 SVG 输出配置。Shoal 支持曲线，自定义节点或层间距时使用 Dagre，避免 `layout_conflict`。
+- 外部输入从 `default` 预算开始。用户确认后再放宽到 `confirmed`，TSX 的 `bypassLimits` 也只升到此档。`offline` 留给可信离线输入，CLI 仍保留超时、读入和光栅化限制。
+- 用宿主实际依赖或二进制跑一张目标图和一条错误输入。流式场景验证多图隔离与取消，导出场景验证中文字体和目标格式。说明已验证的版本、命令和仍未覆盖的平台。
