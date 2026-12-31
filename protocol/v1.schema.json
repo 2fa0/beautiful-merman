@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "nsh-mermaid worker v1, one NDJSON frame",
+  "oneOf": [
+    {"$ref": "#/$defs/render"},
+    {"$ref": "#/$defs/cancel"},
+    {"$ref": "#/$defs/response"}
+  ],
+  "$defs": {
+    "render": {
+      "type": "object",
+      "required": ["code"],
+      "properties": {
+        "id": {},
+        "protocolVersion": {"const": 1},
+        "code": {"type": "string"},
+        "output": {"enum": ["dataUri", "svg"], "default": "dataUri"},
+        "format": {"enum": ["svg", "mdlb", "draw-list-bin"]},
+        "timeoutMs": {"type": "integer", "minimum": 0, "maximum": 18446744073709551615},
+        "svgProfile": {"enum": ["web", "native", "portable"]},
+        "theme": {"type": "string"},
+        "strict": {"type": "boolean"},
+        "transparent": {"type": "boolean"},
+        "cssVars": {"type": "boolean"},
+        "interactive": {"type": "boolean"},
+        "outlineText": {"type": "boolean"},
+        "budget": {"enum": ["default", "confirmed", "offline"]}
+      }
+    },
+    "cancel": {
+      "type": "object",
+      "required": ["cancel"],
+      "properties": {"cancel": {}},
+      "additionalProperties": false
+    },
+    "response": {
+      "type": "object",
+      "required": ["ok"],
+      "properties": {
+        "id": {},
+        "ok": {"type": "boolean"},
+        "svg": {"type": "string"},
+        "dataUri": {"type": "string"},
+        "width": {"type": "number"},
+        "height": {"type": "number"},
+        "error": {"type": "string"},
+        "errorCode": {"type": "string"},
+        "line": {"type": "integer"},
+        "column": {"type": "integer"}
+      },
+      "if": {"properties": {"ok": {"const": true}}},
+      "then": {"oneOf": [{"required": ["svg", "width", "height"]}, {"required": ["dataUri"]}]},
+      "else": {"required": ["error"]}
+    }
+  }
+}
