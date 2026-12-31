@@ -75,6 +75,10 @@ strip = true
 # `catch_unwind` to turn renderer panics into structured errors instead of killing the process.
 # Setting `panic = "abort"` saves another ~3.8 MiB if the host auto-respawns the worker on exit.
 
+# Unoptimized merman layout can exceed the 2 s default render timeout on Ubuntu CI runners.
+[profile.dev.package.merman]
+opt-level = 2
+
 # Only for a supervised subprocess. The normal CLI keeps structured panic responses.
 [profile.embedded]
 inherits = "release"
