@@ -20,7 +20,7 @@ const SAMPLES: Sample[] = [
     id: "flowchart",
     label: "Flowchart",
     code: `flowchart TD
-  A[Markdown Fence] --> B[beautiful-merman nshm]
+  A[Markdown Fence] --> B[beautiful-merman<br/>nshm]
   B --> C[Two-Color sRGB Palette]
   C --> D[Merman Rust Engine]
   D --> E[Native resvg Image]`,
