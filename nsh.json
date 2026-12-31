@@ -1,7 +1,7 @@
 {
   "name": "nsh-mermaid",
   "version": "0.9.0",
-  "nsh": ">=0.11",
+  "nsh": ">=0.12",
   "exports": {
     "nsh-mermaid/tsx": "tsx/index.tsx"
   }
