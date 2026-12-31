@@ -12,6 +12,10 @@ mod protocol;
 use args::{Command, StdinMode};
 
 fn main() {
+    if std::env::args_os().skip(1).eq(["--capabilities"]) {
+        println!("{}", protocol::capabilities());
+        return;
+    }
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let command = match Command::parse(&argv) {
         Ok(command) => command,

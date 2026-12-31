@@ -14,8 +14,25 @@ use nsh_mermaid::{
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
+// Serde also accepts positional arrays for structs. In particular, [42] would
+// otherwise be consumed as a cancel frame without sending a reply.
+fn decode_object<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> serde_json::Result<T> {
+    if !bytes.trim_ascii_start().starts_with(b"{") {
+        return Err(serde::de::Error::custom("expected a JSON object"));
+    }
+    serde_json::from_slice(bytes)
+}
+
 fn present_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Box<RawValue>>, D::Error> {
-    Box::<RawValue>::deserialize(d).map(Some)
+    let id = Box::<RawValue>::deserialize(d)?;
+    // Multi-line one-shot requests can contain pretty-printed object IDs.
+    // Keep number and string tokens verbatim while preserving one-line output.
+    if id.get().contains(['\r', '\n']) {
+        return RawValue::from_string(id.get().replace(['\r', '\n'], " "))
+            .map(Some)
+            .map_err(serde::de::Error::custom);
+    }
+    Ok(Some(id))
 }
 
 #[derive(Debug, Deserialize)]
@@ -26,6 +43,12 @@ pub struct RenderRequestJson {
     #[serde(default, deserialize_with = "present_id")]
     pub id: Option<Box<RawValue>>,
     pub code: String,
+    pub protocol_version: Option<u32>,
+    pub output: Option<String>,
+    pub timeout_ms: Option<u64>,
+    pub svg_profile: Option<String>,
+    pub compatibility: Option<String>,
+    pub format: Option<String>,
     pub budget: Option<String>,
     #[serde(default)]
     pub theme: Option<String>,
@@ -75,6 +98,9 @@ pub struct RenderRequestJson {
     /// Emit CSS variables instead of resolved hex (browser-only; PNG rejects it).
     #[serde(default)]
     pub css_vars: Option<bool>,
+    /// Draw every label as paths, so the viewer needs no fonts of its own.
+    #[serde(default)]
+    pub outline_text: Option<bool>,
     /// A VS Code / Shiki theme: either the theme object or its JSON text.
     #[serde(default)]
     pub shiki_theme: Option<serde_json::Value>,
@@ -88,6 +114,8 @@ pub struct RenderResponseJson {
     pub ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data_uri: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub svg: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub width: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -103,11 +131,17 @@ pub struct RenderResponseJson {
 }
 
 impl RenderResponseJson {
-    fn success(id: Option<Box<RawValue>>, diagram: &nsh_mermaid::RenderedDiagram) -> Self {
+    fn success(
+        id: Option<Box<RawValue>>,
+        diagram: &nsh_mermaid::RenderedDiagram,
+        raw: bool,
+        svg: &str,
+    ) -> Self {
         Self {
             id,
             ok: true,
-            data_uri: Some(diagram.to_data_uri()),
+            data_uri: (!raw).then(|| nsh_mermaid::svg::encode_svg_data_uri(svg)),
+            svg: raw.then(|| svg.to_owned()),
             width: Some(diagram.width()),
             height: Some(diagram.height()),
             error: None,
@@ -128,6 +162,7 @@ impl RenderResponseJson {
             id,
             ok: false,
             data_uri: None,
+            svg: None,
             width: None,
             height: None,
             error: Some(error),
@@ -186,7 +221,41 @@ fn strict_failure(
 
 /// Renders one decoded request into one response.
 pub fn handle_request(req: RenderRequestJson) -> RenderResponseJson {
-    isolate_request(req, process_request)
+    controlled(req, OperationControl::new())
+}
+const VERSION: u32 = 1;
+const MAX_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
+pub fn capabilities() -> serde_json::Value {
+    serde_json::json!({
+        "version":env!("CARGO_PKG_VERSION"),"protocolVersion":VERSION,
+        "outputs":["dataUri","svg"],"formats":["svg","mdlb"],
+        "svgProfiles": if cfg!(feature="png"){vec!["web","native","portable"]}else{vec!["web","native"]},
+        "outlineText":cfg!(feature="png"),"cancel":true,
+        "maxRequestBytes":MAX_PROTOCOL_LINE_BYTES,"maxResponseBytes":MAX_RESPONSE_BYTES,
+        "maxTimeoutMs":super::args::RENDER_TIMEOUT.as_millis()
+    })
+}
+fn controlled(req: RenderRequestJson, control: OperationControl) -> RenderResponseJson {
+    let limit = super::args::RENDER_TIMEOUT;
+    let timeout = req
+        .timeout_ms
+        .map(std::time::Duration::from_millis)
+        .unwrap_or(limit)
+        .min(limit);
+    let control = control.with_deadline(timeout);
+    isolate_request(req, |req| {
+        let resp = process_request(req, &control);
+        if resp.ok && control.checkpoint().is_err() {
+            return RenderResponseJson::failure(
+                resp.id,
+                "Render cancelled".into(),
+                Some("render_cancelled".into()),
+                None,
+                None,
+            );
+        }
+        resp
+    })
 }
 
 fn isolate_request(
@@ -206,7 +275,36 @@ fn isolate_request(
     })
 }
 
-fn process_request(req: RenderRequestJson) -> RenderResponseJson {
+fn process_request(mut req: RenderRequestJson, control: &OperationControl) -> RenderResponseJson {
+    let invalid = |code: &str, msg: &str| {
+        RenderResponseJson::failure(req.id.clone(), msg.into(), Some(code.into()), None, None)
+    };
+    if req.protocol_version.is_some_and(|v| v != VERSION) {
+        return invalid("unsupported_protocol", "Expected protocolVersion 1");
+    }
+    let raw = match req.output.as_deref() {
+        None | Some("dataUri") => false,
+        Some("svg") => true,
+        _ => return invalid("unknown_output", "Expected dataUri or svg"),
+    };
+    match req.svg_profile.as_deref() {
+        None | Some("web") => {}
+        Some(profile @ ("native" | "portable")) => {
+            if req.interactive == Some(true)
+                || req.css_vars == Some(true)
+                || req.custom_css.is_some()
+            {
+                return invalid(
+                    "profile_conflict",
+                    "Native profiles require resolved colors, static SVG and no custom CSS",
+                );
+            }
+            if profile == "portable" {
+                req.outline_text = Some(true)
+            }
+        }
+        _ => return invalid("unknown_svg_profile", "Expected web, native or portable"),
+    }
     let id = req.id;
     let budget = match super::args::parse_budget(req.budget.as_deref().unwrap_or("default")) {
         Ok(budget) => budget,
@@ -220,7 +318,7 @@ fn process_request(req: RenderRequestJson) -> RenderResponseJson {
             );
         }
     };
-    let control = OperationControl::new().with_deadline(super::args::RENDER_TIMEOUT);
+
     let strict = req.strict.unwrap_or(false);
 
     let theme = match req.theme.as_deref() {
@@ -304,14 +402,14 @@ fn process_request(req: RenderRequestJson) -> RenderResponseJson {
         None => None,
     };
 
-    // Shoal lays out with fixed spacing and no curve interpolation: accepting these fields next
+    // Shoal lays out with fixed spacing: accepting these fields next
     // to it would silently drop them, so the contradiction is reported in both modes.
     if layout == Some(FlowchartLayout::Shoal)
-        && (curve.is_some() || req.node_spacing.is_some() || req.layer_spacing.is_some())
+        && (req.node_spacing.is_some() || req.layer_spacing.is_some())
     {
         return RenderResponseJson::failure(
             id,
-            "`layout: \"shoal\"` has fixed spacing and no curve support, so `curve`, `nodeSpacing` and `layerSpacing` would be ignored: use `layout: \"dagre\"` or `layout: \"auto\"`".to_string(),
+            "`layout: \"shoal\"` has fixed spacing, so `nodeSpacing` and `layerSpacing` would be ignored: use `layout: \"dagre\"` or `layout: \"auto\"`".to_string(),
             Some("layout_conflict".to_string()),
             None,
             None,
@@ -337,14 +435,158 @@ fn process_request(req: RenderRequestJson) -> RenderResponseJson {
     overrides.border_radius = req.border_radius;
     overrides.font_size = req.font_size;
 
-    let options = options.with_overrides(overrides);
+    let mut options = options.with_overrides(overrides);
+    if let Some(raw) = req.compatibility {
+        let Ok(policy) = raw.parse() else {
+            return RenderResponseJson::failure(
+                id,
+                "Expected v12 or v13".into(),
+                Some("unknown_compatibility".into()),
+                None,
+                None,
+            );
+        };
+        options.compatibility = policy;
+    }
+    match req.format.as_deref() {
+        None | Some("svg") => {}
+        Some("mdlb" | "draw-list-bin") => {
+            if raw
+                || req.padding.is_some()
+                || req.stroke_width.is_some()
+                || req.border_radius.is_some()
+                || options.svg_style.custom_css.is_some()
+                || req.svg_profile.is_some()
+                || req.outline_text == Some(true)
+                || req.css_vars == Some(true)
+                || req.interactive == Some(true)
+            {
+                return RenderResponseJson::failure(
+                    id,
+                    "MDLB cannot use SVG-only options".into(),
+                    Some("format_conflict".into()),
+                    None,
+                    None,
+                );
+            }
+            return match nsh_mermaid::engine::render_draw_list_binary_controlled_diagnosed(
+                &req.code, &options, control,
+            ) {
+                Ok(bytes) => RenderResponseJson {
+                    id,
+                    ok: true,
+                    svg: None,
+                    data_uri: Some(format!(
+                        "data:application/octet-stream;base64,{}",
+                        nsh_mermaid::svg::encode_base64(&bytes)
+                    )),
+                    width: None,
+                    height: None,
+                    error: None,
+                    error_code: None,
+                    line: None,
+                    column: None,
+                },
+                Err(e) if strict => {
+                    let message = e.error.to_string();
+                    let (code, line, column) = strict_failure(&req.code, e, control);
+                    RenderResponseJson::failure(id, message, code, line, column)
+                }
+                Err(e) => RenderResponseJson::failure(
+                    id,
+                    e.error.to_string(),
+                    Some("draw_list_failed".into()),
+                    None,
+                    None,
+                ),
+            };
+        }
+        Some(_) => {
+            return RenderResponseJson::failure(
+                id,
+                "Expected svg or mdlb".into(),
+                Some("unknown_format".into()),
+                None,
+                None,
+            );
+        }
+    }
 
-    match render_mermaid_shared_controlled_diagnosed(&req.code, &options, &control) {
-        Ok(diagram) => RenderResponseJson::success(id, &diagram),
+    // A build without the rasterizer stack cannot outline, and a caller that asked for it
+    // should learn that from a stable code rather than from an SVG whose labels are missing.
+    if req.outline_text.unwrap_or(false) && !cfg!(feature = "png") {
+        return RenderResponseJson::failure(
+            id,
+            "this build cannot outline text: rebuild with `--features cli,png`".to_string(),
+            Some("outline_unsupported".to_string()),
+            None,
+            None,
+        );
+    }
+    if req.outline_text == Some(true) && req.css_vars == Some(true) {
+        return RenderResponseJson::failure(
+            id,
+            "outlineText requires resolved colors and cannot be combined with cssVars".into(),
+            Some("outline_conflict".into()),
+            None,
+            None,
+        );
+    }
+    // Outlining re-serializes the document through usvg, which keeps what a rasterizer draws
+    // and nothing else: the hover tooltips `interactive` adds would disappear silently.
+    if req.outline_text.unwrap_or(false) && req.interactive.unwrap_or(false) {
+        return RenderResponseJson::failure(
+            id,
+            "`outlineText` and `interactive` cannot be combined: outlining drops the hover tooltips"
+                .to_string(),
+            Some("outline_conflict".to_string()),
+            None,
+            None,
+        );
+    }
+
+    match render_mermaid_shared_controlled_diagnosed(&req.code, &options, control) {
+        Ok(diagram) => {
+            let outlined;
+            let svg = if req.outline_text.unwrap_or(false) {
+                outlined = match outline_diagram(&diagram) {
+                    Ok(svg) => svg,
+                    Err(message) => {
+                        return RenderResponseJson::failure(
+                            id,
+                            message,
+                            Some("outline_failed".into()),
+                            None,
+                            None,
+                        );
+                    }
+                };
+                &outlined
+            } else {
+                diagram.svg()
+            };
+            let fixed;
+            let svg = if matches!(req.svg_profile.as_deref(), Some("native" | "portable")) {
+                fixed = nsh_mermaid::svg::native_viewport(svg);
+                &fixed
+            } else {
+                svg
+            };
+            if let Err(err) = super::args::check_export_size(svg, &options.limits) {
+                return RenderResponseJson::failure(
+                    id,
+                    err.to_string(),
+                    Some("too_large".into()),
+                    None,
+                    None,
+                );
+            }
+            RenderResponseJson::success(id, &diagram, raw, svg)
+        }
         Err(failure) => {
             let message = failure.error.to_string();
             let (error_code, line, column) = if strict {
-                strict_failure(&req.code, failure, &control)
+                strict_failure(&req.code, failure, control)
             } else {
                 (None, None, None)
             };
@@ -353,8 +595,31 @@ fn process_request(req: RenderRequestJson) -> RenderResponseJson {
     }
 }
 
+/// The rendered diagram with its labels drawn as paths.
+#[cfg(feature = "png")]
+fn outline_diagram(diagram: &nsh_mermaid::RenderedDiagram) -> Result<String, String> {
+    diagram.to_outlined_svg().map_err(|err| err.to_string())
+}
+
+#[cfg(not(feature = "png"))]
+fn outline_diagram(_diagram: &nsh_mermaid::RenderedDiagram) -> Result<String, String> {
+    Err("this build cannot outline text: rebuild with `--features cli,png`".to_string())
+}
+
 fn write_response(out: &mut impl Write, resp: &RenderResponseJson) -> io::Result<()> {
-    serde_json::to_writer(&mut *out, resp)?;
+    let line = serde_json::to_vec(resp)?;
+    if line.len() > MAX_RESPONSE_BYTES {
+        let error = RenderResponseJson::failure(
+            resp.id.clone(),
+            "Response exceeds protocol limit".into(),
+            Some("response_too_large".into()),
+            None,
+            None,
+        );
+        serde_json::to_writer(&mut *out, &error)?;
+    } else {
+        out.write_all(&line)?;
+    }
     out.write_all(b"\n")?;
     out.flush()
 }
@@ -423,26 +688,71 @@ fn request_too_large() -> RenderResponseJson {
     )
 }
 
-/// NDJSON over stdin/stdout: one response per request line, in order.
-pub fn run_worker() -> io::Result<()> {
-    let stdin = io::stdin();
-    let stdout = io::stdout();
-    let mut out = io::BufWriter::new(stdout.lock());
-    let mut reader = stdin.lock();
+// A cancel frame has no reply of its own. Read ahead while the main thread renders.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cancel {
+    cancel: Box<RawValue>,
+}
 
-    loop {
-        let resp = match read_bounded_line(&mut reader, MAX_PROTOCOL_LINE_BYTES)? {
-            BoundedLine::Eof => break,
-            BoundedLine::TooLong => request_too_large(),
-            BoundedLine::Line(line) => match serde_json::from_slice::<RenderRequestJson>(&line) {
-                Ok(req) => handle_request(req),
-                Err(err) => RenderResponseJson::invalid_json(&err),
-            },
+pub fn run_worker() -> io::Result<()> {
+    use std::sync::{Arc, Mutex, mpsc};
+    let active = Arc::new(Mutex::new(Vec::<(String, OperationControl)>::new()));
+    let pending = active.clone();
+    let (tx, rx) = mpsc::sync_channel(1);
+    let reader = std::thread::spawn(move || -> io::Result<()> {
+        let mut input = io::stdin().lock();
+        loop {
+            let request = match read_bounded_line(&mut input, MAX_PROTOCOL_LINE_BYTES)? {
+                BoundedLine::Eof => return Ok(()),
+                BoundedLine::TooLong => Err(request_too_large()),
+                BoundedLine::Line(line) => match decode_object::<RenderRequestJson>(&line) {
+                    Ok(req) => {
+                        let control = OperationControl::new();
+                        if let Some(id) = &req.id {
+                            pending
+                                .lock()
+                                .unwrap()
+                                .push((id.get().into(), control.clone()));
+                        }
+                        Ok((req, control))
+                    }
+                    Err(error) => {
+                        if let Ok(frame) = decode_object::<Cancel>(&line) {
+                            for (id, control) in pending.lock().unwrap().iter() {
+                                if id == frame.cancel.get() {
+                                    control.cancel();
+                                }
+                            }
+                            continue;
+                        }
+                        Err(RenderResponseJson::invalid_json(&error))
+                    }
+                },
+            };
+            if tx.send(request).is_err() {
+                return Ok(());
+            }
+        }
+    });
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for request in rx {
+        let resp = match request {
+            Ok((req, control)) => {
+                let identified = req.id.is_some();
+                let response = controlled(req, control);
+                if identified {
+                    active.lock().unwrap().remove(0);
+                }
+                response
+            }
+            Err(error) => error,
         };
         write_response(&mut out, &resp)?;
     }
-
-    Ok(())
+    reader
+        .join()
+        .map_err(|_| io::Error::other("worker input thread panicked"))?
 }
 
 /// One request from the whole of stdin, one response on stdout.
@@ -460,7 +770,7 @@ pub fn run_oneshot() -> io::Result<()> {
     let resp = if input.len() > MAX_PROTOCOL_LINE_BYTES {
         request_too_large()
     } else {
-        match serde_json::from_slice::<RenderRequestJson>(&input) {
+        match decode_object::<RenderRequestJson>(&input) {
             Ok(req) => handle_request(req),
             Err(err) => RenderResponseJson::invalid_json(&err),
         }
@@ -471,6 +781,24 @@ pub fn run_oneshot() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "png")]
+    #[test]
+    fn size_limit_applies_to_the_final_outline() {
+        let req = serde_json::from_str(
+            r#"{"code":"graph TD;A[Outlined label]","outlineText":true,"output":"svg"}"#,
+        )
+        .unwrap();
+        let svg = handle_request(req).svg.unwrap();
+        let mut limits = super::super::args::limits(nsh_mermaid::RenderBudget::Default);
+        limits.max_svg_bytes = Some(svg.len());
+        assert!(super::super::args::check_export_size(&svg, &limits).is_ok());
+        limits.max_svg_bytes = Some(svg.len() - 1);
+        assert!(matches!(
+            super::super::args::check_export_size(&svg, &limits),
+            Err(RenderError::OutputTooLarge { .. })
+        ));
+    }
 
     /// The response line for a request carrying `id` (raw JSON), as the protocol writes it.
     fn reply_with_id(id: &str) -> String {
@@ -616,7 +944,6 @@ mod tests {
     fn shoal_conflicts_return_layout_conflict_in_both_strict_and_lenient_modes() {
         for strict in [false, true] {
             for extra in [
-                serde_json::json!({"curve": "linear"}),
                 serde_json::json!({"nodeSpacing": 40}),
                 serde_json::json!({"layerSpacing": 40}),
             ] {

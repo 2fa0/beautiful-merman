@@ -33,6 +33,19 @@ pub fn limits(budget: RenderBudget) -> RenderLimits {
 /// still refuses to hang forever.
 pub const RENDER_TIMEOUT: Duration = Duration::from_secs(30);
 
+// Outlining and viewport normalization run after the engine's size check.
+pub fn check_export_size(svg: &str, limits: &RenderLimits) -> Result<(), nsh_mermaid::RenderError> {
+    if let Some(limit) = limits.max_svg_bytes
+        && svg.len() > limit
+    {
+        return Err(nsh_mermaid::RenderError::OutputTooLarge {
+            bytes: svg.len(),
+            limit,
+        });
+    }
+    Ok(())
+}
+
 /// The help text for this build.
 ///
 /// PNG flags and examples only appear when the feature that can write PNG is compiled in: the
@@ -40,18 +53,24 @@ pub const RENDER_TIMEOUT: Duration = Duration::from_secs(30);
 /// so the help says that instead of claiming `.md` support the CLI never had.
 pub fn usage() -> String {
     let png = cfg!(feature = "png");
+    let image_formats = if png { "SVG/PNG" } else { "SVG" };
     let kind = if png {
         "SVG, PNG or terminal"
     } else {
         "SVG or terminal"
     };
     let formats = if png {
-        "svg | png | unicode | ascii"
+        "svg | png | unicode | ascii | mdlb"
     } else {
-        "svg | unicode | ascii"
+        "svg | unicode | ascii | mdlb"
     };
     let png_options = if png {
         "      --scale <n>          PNG scale factor, finite and positive (default: 1)\n"
+    } else {
+        ""
+    };
+    let outline_option = if png {
+        "      --outline-text      SVG only: draw labels as paths, so a viewer needs no fonts\n"
     } else {
         ""
     };
@@ -71,6 +90,7 @@ pub fn usage() -> String {
 
 usage:
   nsh-mermaid-cli                       one JSON request on stdin
+  nsh-mermaid-cli --capabilities        Print JSON protocol capabilities
   nsh-mermaid-cli --worker              NDJSON requests, one reply per line
   nsh-mermaid-cli render <input|-> [options]
   nsh-mermaid-cli --version | -h
@@ -85,19 +105,21 @@ render:
       --fg <hex>           primary text color (same rule as --bg)
       --shiki-theme <path> read a VS Code / Shiki theme JSON file for the palette
       --layout <engine>    flowchart layout: auto | shoal | dagre
-                           (shoal has fixed spacing and no curve support)
+                           (shoal has fixed spacing)
+      --compatibility <v>  v12 | v13 (default)
       --curve <style>      flowchart edge curve: basis | linear | step | step-before |
-                           step-after | natural | cardinal | monotone-x | monotone-y
+                           step-after | natural | cardinal | monotone-x | monotone-y |
+                           bump-x | bump-y | catmull-rom
       --node-spacing <px>  horizontal spacing between sibling nodes
       --layer-spacing <px> vertical spacing between layers / ranks
-      --padding <px>       canvas margin around the diagram
+      --padding <px>       {image_formats} only: canvas margin around the diagram
       --font <family>      font family override
       --font-size <px>     base label font size override
-      --stroke-width <px>  edge and node border stroke width override
-      --border-radius <px> node rectangle corner radius override
+      --stroke-width <px>  {image_formats} only: edge and node border stroke width
+      --border-radius <px> {image_formats} only: node rectangle corner radius
       --interactive        SVG only: hover tooltips on native XY charts
       --css-vars           SVG only: emit CSS variables for browser-side theme switching
-      --transparent        omit the opaque canvas backdrop{transparent}
+{outline_option}      --transparent        omit the opaque canvas backdrop{transparent}
       --budget <tier>      default | confirmed | offline (trusted input only)
       --color <mode>       terminal color: plain | auto | ansi16 | ansi256 | truecolor | html
 {png_font}  -h, --help               show this help
@@ -150,6 +172,7 @@ pub enum Output {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     Svg,
+    Mdlb,
     Png,
     Unicode,
     Ascii,
@@ -158,6 +181,7 @@ pub enum Format {
 impl Format {
     fn from_name(name: &str) -> Option<Self> {
         match name.trim().to_ascii_lowercase().as_str() {
+            "mdlb" | "draw-list-bin" => Some(Self::Mdlb),
             "svg" => Some(Self::Svg),
             "png" => Some(Self::Png),
             "unicode" | "text" => Some(Self::Unicode),
@@ -169,6 +193,7 @@ impl Format {
     fn from_extension(path: &str) -> Option<Self> {
         let extension = path.rsplit_once('.').map(|(_, extension)| extension)?;
         match extension.to_ascii_lowercase().as_str() {
+            "mdlb" | "draw-list-bin" => Some(Self::Mdlb),
             "svg" => Some(Self::Svg),
             "png" => Some(Self::Png),
             "txt" | "unicode" => Some(Self::Unicode),
@@ -231,6 +256,7 @@ pub struct RenderArgs {
     /// Flowchart layout engine (`--layout`).
     pub layout: FlowchartLayout,
     /// Flowchart edge curve (`--curve`).
+    pub compatibility: nsh_mermaid::CompatibilityPolicy,
     pub curve: Option<EdgeCurve>,
     /// Horizontal spacing between sibling nodes (`--node-spacing`).
     pub node_spacing: Option<f32>,
@@ -250,6 +276,8 @@ pub struct RenderArgs {
     pub interactive: bool,
     /// `--css-vars`: emit CSS variables instead of resolved hex.
     pub css_vars: bool,
+    /// `--outline-text`: draw labels as paths, so the viewer needs no fonts.
+    pub outline_text: bool,
     pub font_files: Vec<PathBuf>,
 }
 
@@ -327,6 +355,7 @@ fn parse_render(args: &[String]) -> Result<RenderArgs, String> {
     let mut fg: Option<String> = None;
     let mut shiki_theme: Option<PathBuf> = None;
     let mut layout: Option<FlowchartLayout> = None;
+    let mut compatibility = Default::default();
     let mut curve: Option<EdgeCurve> = None;
     let mut node_spacing: Option<f32> = None;
     let mut layer_spacing: Option<f32> = None;
@@ -337,6 +366,7 @@ fn parse_render(args: &[String]) -> Result<RenderArgs, String> {
     let mut border_radius: Option<f32> = None;
     let mut interactive = false;
     let mut css_vars = false;
+    let mut outline_text = false;
     let mut font_files = Vec::new();
     let mut index = 0;
 
@@ -428,12 +458,18 @@ fn parse_render(args: &[String]) -> Result<RenderArgs, String> {
                     )
                 })?);
             }
+            "--compatibility" => {
+                index += 1;
+                compatibility = value(index, arg)?
+                    .parse()
+                    .map_err(|_| "expected --compatibility v12 or v13".to_string())?;
+            }
             "--curve" => {
                 index += 1;
                 let raw = value(index, arg)?;
                 curve = Some(EdgeCurve::from_name(raw).ok_or_else(|| {
                     format!(
-                        "unknown curve `{raw}`: use basis, linear, step, step-before, step-after, natural, cardinal, monotone-x or monotone-y\n{}",
+                        "unknown curve `{raw}`: use basis, linear, step, step-before, step-after, natural, cardinal, bump-x, bump-y, catmull-rom, monotone-x or monotone-y\n{}",
                         usage()
                     )
                 })?);
@@ -468,6 +504,7 @@ fn parse_render(args: &[String]) -> Result<RenderArgs, String> {
             }
             "--interactive" => interactive = true,
             "--css-vars" => css_vars = true,
+            "--outline-text" => outline_text = true,
             "--color" => {
                 index += 1;
                 let raw = value(index, arg)?;
@@ -560,15 +597,9 @@ fn parse_render(args: &[String]) -> Result<RenderArgs, String> {
     if format != Format::Png && !font_files.is_empty() {
         return Err("`--font-file` only applies to PNG output".to_string());
     }
-    if format.is_terminal() {
+    if format.is_terminal() || format == Format::Mdlb {
         for (present, flag) in [
-            (layout.is_some(), "--layout"),
-            (curve.is_some(), "--curve"),
-            (node_spacing.is_some(), "--node-spacing"),
-            (layer_spacing.is_some(), "--layer-spacing"),
             (padding.is_some(), "--padding"),
-            (font.is_some(), "--font"),
-            (font_size.is_some(), "--font-size"),
             (stroke_width.is_some(), "--stroke-width"),
             (border_radius.is_some(), "--border-radius"),
         ] {
@@ -580,18 +611,34 @@ fn parse_render(args: &[String]) -> Result<RenderArgs, String> {
             }
         }
     }
+    if format.is_terminal() {
+        for (present, flag) in [
+            (layout.is_some(), "--layout"),
+            (curve.is_some(), "--curve"),
+            (node_spacing.is_some(), "--node-spacing"),
+            (layer_spacing.is_some(), "--layer-spacing"),
+            (font.is_some(), "--font"),
+            (font_size.is_some(), "--font-size"),
+        ] {
+            if present {
+                return Err(format!(
+                    "`{flag}` only applies to SVG/PNG output, not {}",
+                    format_name(format)
+                ));
+            }
+        }
+    }
     if layout == Some(FlowchartLayout::Shoal) {
-        // Shoal lays out with fixed spacing and no curve interpolation, so these three would be
+        // Shoal lays out with fixed spacing so these options would be
         // accepted and then silently do nothing. Refuse them instead of rendering a diagram the
         // caller did not ask for.
         for (present, flag) in [
-            (curve.is_some(), "--curve"),
             (node_spacing.is_some(), "--node-spacing"),
             (layer_spacing.is_some(), "--layer-spacing"),
         ] {
             if present {
                 return Err(format!(
-                    "`--layout shoal` has fixed spacing and no curve support, so `{flag}` would be ignored: use `--layout dagre` or `--layout auto`\n{}",
+                    "`--layout shoal` has fixed spacing, so `{flag}` would be ignored: use `--layout dagre` or `--layout auto`\n{}",
                     usage()
                 ));
             }
@@ -602,6 +649,33 @@ fn parse_render(args: &[String]) -> Result<RenderArgs, String> {
             "`--interactive` only applies to SVG output, not {}",
             format_name(format)
         ));
+    }
+    if outline_text && format != Format::Svg {
+        return Err(format!(
+            "`--outline-text` only applies to SVG output, not {}",
+            format_name(format)
+        ));
+    }
+    // Outlining re-serializes the document through usvg, which keeps what a rasterizer draws
+    // and nothing else: the hover tooltips `--interactive` adds would disappear silently.
+    if outline_text && interactive {
+        return Err(
+            "`--outline-text` and `--interactive` cannot be combined: outlining drops the hover tooltips"
+                .to_string(),
+        );
+    }
+    // usvg resolves neither `var()` nor `color-mix()`, so outlined output from this mode would
+    // have missing fills rather than an error.
+    if outline_text && css_vars {
+        return Err(
+            "`--outline-text` needs resolved colors: usvg cannot resolve the CSS variables `--css-vars` emits"
+                .to_string(),
+        );
+    }
+    if outline_text && !cfg!(feature = "png") {
+        return Err(
+            "this build cannot outline text: rebuild with `--features cli,png`".to_string(),
+        );
     }
     // `resvg` resolves neither `var()` nor `color-mix()`, so a PNG from this mode would have
     // missing fills rather than an error.
@@ -647,6 +721,7 @@ fn parse_render(args: &[String]) -> Result<RenderArgs, String> {
         fg,
         shiki_theme,
         layout: layout.unwrap_or(FlowchartLayout::Auto),
+        compatibility,
         curve,
         node_spacing,
         layer_spacing,
@@ -657,6 +732,7 @@ fn parse_render(args: &[String]) -> Result<RenderArgs, String> {
         border_radius,
         interactive,
         css_vars,
+        outline_text,
         font_files,
     })
 }
@@ -690,6 +766,7 @@ fn parse_hex_argument(raw: &str, flag: &str) -> Result<String, String> {
 
 pub fn format_name(format: Format) -> &'static str {
     match format {
+        Format::Mdlb => "mdlb",
         Format::Svg => "svg",
         Format::Png => "png",
         Format::Unicode => "unicode",
@@ -700,10 +777,10 @@ pub fn format_name(format: Format) -> &'static str {
 /// The formats this build accepts, for error messages. `pipe` selects the `|` spelling.
 pub fn format_list(pipe: bool) -> &'static str {
     match (cfg!(feature = "png"), pipe) {
-        (true, false) => "svg, png, unicode or ascii",
-        (true, true) => "svg|png|unicode|ascii",
-        (false, false) => "svg, unicode or ascii",
-        (false, true) => "svg|unicode|ascii",
+        (true, false) => "svg, png, mdlb, unicode or ascii",
+        (true, true) => "svg|png|mdlb|unicode|ascii",
+        (false, false) => "svg, mdlb, unicode or ascii",
+        (false, true) => "svg|mdlb|unicode|ascii",
     }
 }
 
@@ -799,11 +876,7 @@ mod tests {
 
     #[test]
     fn shoal_refuses_the_options_it_would_silently_ignore() {
-        for extra in [
-            vec!["--curve", "linear"],
-            vec!["--node-spacing", "40"],
-            vec!["--layer-spacing", "40"],
-        ] {
+        for extra in [vec!["--node-spacing", "40"], vec!["--layer-spacing", "40"]] {
             let mut argv = vec!["render", "d.mmd", "-o", "out.svg", "--layout", "shoal"];
             argv.extend(extra.iter().copied());
             assert!(parse(&argv).is_err(), "{argv:?} must be refused");

@@ -159,3 +159,17 @@ pub(crate) fn upsert_attr(tag: &str, name: &str, value: &str) -> String {
     out.push_str(&tag[insert_at..]);
     out
 }
+
+/// Pin the root viewport for native viewers that have no parent CSS layout.
+/// Preserve the original viewBox origin (including negative padding).
+pub fn native_viewport(svg: &str) -> String {
+    let (Some((start, end)), Some(vb)) = (find_svg_open_tag(svg), extract_svg_viewbox(svg)) else {
+        return svg.to_owned();
+    };
+    let mut tag = upsert_attr(&svg[start..=end], "width", &vb.width.to_string());
+    tag = upsert_attr(&tag, "height", &vb.height.to_string());
+    if extract_attr(&tag, "viewBox").is_none() {
+        tag = upsert_attr(&tag, "viewBox", &format!("0 0 {} {}", vb.width, vb.height));
+    }
+    format!("{}{}{}", &svg[..start], tag, &svg[end + 1..])
+}

@@ -23,10 +23,18 @@ pub fn run(args: &RenderArgs) -> Result<(), String> {
     }
 
     let bytes = match args.format {
+        Format::Mdlb => nsh_mermaid::render_draw_list_binary(&source, &options(args)?)
+            .map_err(|err| render_error(err, args))?,
         Format::Svg => {
-            let diagram =
-                render_mermaid(&source, &options(args)?).map_err(|err| render_error(err, args))?;
-            return write_output(&args.output, diagram.svg().as_bytes());
+            let opts = options(args)?;
+            let diagram = render_mermaid(&source, &opts).map_err(|err| render_error(err, args))?;
+            if !args.outline_text {
+                return write_output(&args.output, diagram.svg().as_bytes());
+            }
+            let svg = outline_svg(&diagram)?;
+            super::args::check_export_size(&svg, &opts.limits)
+                .map_err(|err| render_error(err, args))?;
+            return write_output(&args.output, svg.as_bytes());
         }
         Format::Png => render_png(args, &source)?,
         Format::Unicode | Format::Ascii => terminal_text(args, &source)?.into_bytes(),
@@ -110,6 +118,7 @@ fn options(args: &RenderArgs) -> Result<RenderOptions, String> {
     overrides.font_size = args.font_size;
 
     Ok(options
+        .compatibility(args.compatibility)
         .limits(super::args::limits(args.budget))
         .transparent(args.transparent)
         .interactive(args.interactive)
@@ -170,6 +179,17 @@ fn render_error(err: RenderError, args: &RenderArgs) -> String {
     }
 }
 
+/// The diagram's SVG with its labels drawn as paths.
+#[cfg(feature = "png")]
+fn outline_svg(diagram: &nsh_mermaid::RenderedDiagram) -> Result<String, String> {
+    diagram.to_outlined_svg().map_err(|err| err.to_string())
+}
+
+#[cfg(not(feature = "png"))]
+fn outline_svg(_diagram: &nsh_mermaid::RenderedDiagram) -> Result<String, String> {
+    Err("this build cannot outline text: rebuild with `--features cli,png`".to_string())
+}
+
 #[cfg(feature = "png")]
 fn render_png(args: &RenderArgs, source: &str) -> Result<Vec<u8>, String> {
     use nsh_mermaid::PngOptions;
@@ -216,6 +236,7 @@ fn terminal_text(args: &RenderArgs, source: &str) -> Result<String, String> {
         .color_mode(color_mode)
         .with_mermaid_theme(args.theme);
     // The same palette the SVG would use, so a terminal chart and its export agree.
+    options.compatibility = args.compatibility;
     if let Some(colors) = diagram_colors(args)? {
         options = options.with_colors(&colors);
     }
