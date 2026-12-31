@@ -8,6 +8,7 @@ export type FlowchartLayoutName = "auto" | "shoal" | "dagre";
 
 /** Flowchart edge curve interpolation style (mirrors Mermaid's `flowchart.curve`). */
 export type EdgeCurveName =
+  | "bumpX" | "bumpY" | "catmullRom"
   | "basis"
   | "linear"
   | "step"
@@ -89,6 +90,8 @@ export interface MermaidDiagramProps {
   layerSpacing?: number;
   /** Flowchart layout engine (`"auto"`, `"shoal"`, or `"dagre"`). */
   layout?: FlowchartLayoutName;
+  /** Mermaid input semantics. Defaults to v13. */
+  compatibility?: "v12" | "v13";
   /** Flowchart edge curve style (e.g. `"linear"`, `"step-after"`, `"basis"`). */
   curve?: EdgeCurveName;
   /** Optional raw CSS rules injected into the SVG `<style>` block. */
@@ -146,6 +149,10 @@ export interface MermaidDiagramProps {
    * placeholder or error) and the time since the first commit. Measurement aid; off by default.
    */
   showStreamStats?: boolean;
+  /** Replay supported binary scenes on NSH Canvas, with an SVG fallback. */
+  nativeCanvas?: boolean;
+  /** Enables Canvas by default. An index is local to one drawing. */
+  onNodePress?: (node: { index: number; label: string; id: string | null }) => void;
   /**
    * Called after the view draws a diagram it just rendered, with its natural size in points.
    * The markup stays in the render cache; a host that needs it reads the same diagram from
@@ -199,6 +206,7 @@ export function MermaidDiagram(props: MermaidDiagramProps) {
       nodeSpacing={props.nodeSpacing}
       layerSpacing={props.layerSpacing}
       layout={props.layout}
+      compatibility={props.compatibility}
       curve={props.curve}
       customCss={props.customCss}
       strokeWidth={props.strokeWidth}
@@ -214,6 +222,8 @@ export function MermaidDiagram(props: MermaidDiagramProps) {
       streamVersion={props.streamVersion}
       debounceMs={props.debounceMs}
       showStreamStats={props.showStreamStats}
+      nativeCanvas={props.nativeCanvas ?? Boolean(props.onNodePress)}
+      onNodePress={props.onNodePress}
       onRender={props.onRender}
       onError={props.onError}
       bypassLimits={props.bypassLimits}

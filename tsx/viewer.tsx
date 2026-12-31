@@ -154,6 +154,7 @@ export function MermaidViewer(props: MermaidViewerProps) {
     nodeSpacing: props.nodeSpacing,
     layerSpacing: props.layerSpacing,
     layout: props.layout,
+    compatibility: props.compatibility,
     curve: props.curve,
     customCss: props.customCss,
     strokeWidth: props.strokeWidth,
@@ -295,6 +296,7 @@ export function MermaidViewer(props: MermaidViewerProps) {
           nodeSpacing={props.nodeSpacing}
           layerSpacing={props.layerSpacing}
           layout={props.layout}
+          compatibility={props.compatibility}
           curve={props.curve}
           customCss={props.customCss}
           strokeWidth={props.strokeWidth}
@@ -312,6 +314,8 @@ export function MermaidViewer(props: MermaidViewerProps) {
           debounceMs={props.debounceMs}
           showStreamStats={props.showStreamStats}
           bypassLimits={bypassLimits() || props.bypassLimits}
+          nativeCanvas={props.nativeCanvas}
+          onNodePress={props.onNodePress}
           onRender={handleRender}
           onError={handleError}
           label={props.label}
