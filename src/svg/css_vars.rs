@@ -81,8 +81,7 @@ struct PinnedStyles {
     /// Edge index -> the paint properties the source pins on it.
     edges: HashMap<usize, HashSet<String>>,
     default_edge: HashSet<String>,
-    /// Hexes the source pins. Mermaid names an edge's custom marker `<type>__<hex>`, so a marker
-    /// carrying one of these belongs to a pinned edge.
+    /// Source-pinned colors appear in marker IDs as `__<hex>` or `_shoal-_<hex>`.
     hexes: HashSet<String>,
 }
 
@@ -174,7 +173,7 @@ impl PinnedStyles {
         let Some(id) = attribute_value(tag, "id") else {
             return false;
         };
-        let Some((_, suffix)) = id.rsplit_once("__") else {
+        let Some((_, suffix)) = id.rsplit_once("_shoal-_").or_else(|| id.rsplit_once("__")) else {
             return false;
         };
         let marker_hex = format!("#{}", suffix.to_ascii_lowercase());
