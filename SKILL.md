@@ -200,8 +200,8 @@ nsh-mermaid-cli --worker
 1. **0.9.0 API 变更（勿用旧写法）**：
    - `RenderOptions` 与 `RenderOptionOverrides` 新增 `layout`（`FlowchartLayout`）与 `curve`（`EdgeCurve`）字段，并标记 `#[non_exhaustive]`：外部**不能**用结构体字面量构造，改用 `RenderOptions::default()` / `with_theme(...)` 配合 builder，或 `let mut o = RenderOptionOverrides::default(); o.layout = ...;`。
    - `MermaidViewProps` 从 34 个字段扩到 36 个，新增 `layout` 与 `curve`（对应 TSX `layout` / `curve`）；用 `mermaid_view()` builder 无需改动，逐字段字面量需补 `..Default::default()`。
-   - NSH 依赖升到 `0.11`，`nsh.json` 要求 `nsh >= 0.11`；NSH 0.10 及更早的应用继续用 `0.8.0`。
-   - `--layout shoal` 与 `--curve` / `--node-spacing` / `--layer-spacing` 互斥（Shoal 固定间距、不支持曲线），同时传入会报错；需要曲线或自定义间距就用 `--layout dagre`。
+   - 当前源码依赖 NSH `0.12`，`nsh.json` 要求 `nsh >= 0.12`；NSH 0.10 及更早的应用继续用 `0.8.0`。
+   - `--layout shoal` 与 `--node-spacing` / `--layer-spacing` 互斥（Shoal 固定间距），同时传入会报错；需要自定义间距就用 `--layout dagre`。
 2. **0.8.0 API 变更（勿用旧写法）**：
    - `RenderedDiagram` 的 `svg` / `width` / `height` 是方法 `diagram.svg()` / `diagram.width()` / `diagram.height()`（另有 `svg_shared()`），不再是公开字段；Data URI 改为 `diagram.to_data_uri()`。
    - `RenderError` 与 `RenderLimits` 均标记 `#[non_exhaustive]`：匹配 `RenderError` 必须以 `_ => ...` 兜底；不要用结构体字面量构造 `RenderLimits`，改用 `RenderBudget::Default/Confirmed/Offline.limits()` 或 `RenderOptions` builder。
@@ -213,5 +213,5 @@ nsh-mermaid-cli --worker
    - `offline`：无上限，**仅用于可信离线输入**；面向不可信/外部 JSON 时宿主必须限制可选档位。
    - TSX 的 `bypassLimits={true}`（以及 `<MermaidViewer>` 的「Render anyway」）是切到 `confirmed` 档，而非取消上限。
 4. **输入清洗**：只传纯 Mermaid 源码，去掉 Markdown 起止围栏（```` ```mermaid ```` / ```` ``` ````）。
-5. **图表类型支持边界**：SVG 支持流程图、时序图、类图、状态图、ER 图、饼图、甘特图、思维导图、XY 图与象限图；终端渲染不支持 `quadrantChart`（会明确报错）。完整支持矩阵见 [docs/compatibility.md](docs/compatibility.md)。
+5. **图表类型支持边界**：SVG 支持流程图、时序图、类图、状态图、ER 图、饼图、甘特图、思维导图、XY 图与象限图；终端也支持 `quadrantChart`。完整支持矩阵见 [docs/compatibility.md](docs/compatibility.md)。
 6. **版本升级**：从 `0.8` 升 `0.9` 或排查历史破坏性变更，先查 [CHANGELOG.md](CHANGELOG.md)。

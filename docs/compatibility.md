@@ -15,7 +15,7 @@ Every row below points at a runnable sample in `tests/compatibility_test.rs`; ch
 | Terminal output | the ASCII/Unicode renderer draws the sample | test assertion per sample |
 | Visual comparison | a human put the official Mermaid render next to ours | recorded in `MANUAL_CHECKS`, see the table below |
 
-Diagram families with samples in the matrix: flowchart (including nested subgraphs, `classDef`, long CJK labels and `<br/>`), sequence, class, state, ER, XY chart (vertical and horizontal) and quadrant charts. Terminal rendering covers flowcharts, state, sequence, class, ER, pie, gantt, mindmap and XY charts; `quadrantChart` is SVG-only and says so. XY charts are drawn by the native pipeline (dot grid, rounded bars, smooth lines, monochromatic series colors) and fall back to Merman for any syntax it does not parse; set `RenderOptions::xychart_native(false)` to compare against Mermaid v12 pixel output. "已对照 = 待补版本" means a comparison exists but its official Mermaid version and font setup were not recorded, so it does not claim parity yet.
+Diagram families with samples in the matrix: flowchart (including nested subgraphs, `classDef`, long CJK labels and `<br/>`), sequence, class, state, ER, XY chart (vertical and horizontal) and quadrant charts. Terminal rendering covers flowcharts, state, sequence, class, ER, pie, gantt, mindmap, XY charts and quadrant charts. XY charts are drawn by the native pipeline (dot grid, rounded bars, smooth lines, monochromatic series colors) and fall back to Merman for any syntax it does not parse; set `RenderOptions::xychart_native(false)` to compare against Mermaid v12 pixel output. "已对照 = 待补版本" means a comparison exists but its official Mermaid version and font setup were not recorded, so it does not claim parity yet.
 
 Known limits: PNG output is macOS-verified for CJK glyphs and unverified on Linux/Windows fonts; no cross-platform pixel-identity promise. Rows and samples live in [`tests/compatibility_test.rs`](../tests/compatibility_test.rs); regenerate the tables with `cargo test --test compatibility_test -- --ignored --nocapture`.
 
@@ -55,7 +55,7 @@ Known limits: PNG output is macOS-verified for CJK glyphs and unverified on Linu
 | State | `choice` 与 `note` | `state-choice` | ✅ | ✅ | 待补版本 | 无 |
 | XYChart | 竖向柱 + 折线、坐标轴标题、图例 | `xychart-vertical` | ✅ | ✅ | 待补版本 | 原生渲染器：无坐标轴线与刻度线、点阵网格、同色系多系列色板 |
 | XYChart | 横向柱状图与中文分类标签 | `xychart-horizontal` | ✅ | ✅ | 待补版本 | 原生渲染器：右侧圆角横向柱、分类标签按中文字宽右对齐 |
-| QuadrantChart | 象限图（终端不支持，SVG 支持） | `quadrant-chart` | ✅ | ❌ | 待补版本 | 终端渲染器不支持该类型，SVG 正常 |
+| QuadrantChart | 象限图与坐标轴标签 | `quadrant-chart` | ✅ | ✅ | 待补版本 | 终端以圆点和标签标出数据点 |
 | Er | 关系基数与实体属性 | `er-basic` | ✅ | ✅ | 待补版本 | 无 |
 
 ## 人工对照记录
@@ -77,7 +77,7 @@ Known limits: PNG output is macOS-verified for CJK glyphs and unverified on Linu
 | `er-basic` | 未记录 | 未记录 | 无 |
 | `xychart-vertical` | 未记录 | 未记录 | 原生渲染器：无坐标轴线与刻度线、点阵网格、同色系多系列色板 |
 | `xychart-horizontal` | 未记录 | 未记录 | 原生渲染器：右侧圆角横向柱、分类标签按中文字宽右对齐 |
-| `quadrant-chart` | 未记录 | 未记录 | 终端渲染器不支持该类型，SVG 正常 |
+| `quadrant-chart` | 未记录 | 未记录 | 终端以圆点和标签标出数据点 |
 
 做对照时固定官方版本、主题和字体，否则排版差异说明不了任何问题；版本或字体没记下来的行，矩阵里只算"待补版本"，不算"是"。
 
@@ -136,7 +136,7 @@ nsh-mermaid = { git = "https://github.com/2fa0/nsh-mermaid", tag = "0.9.0", defa
 - `RenderOptions` 与 `RenderOptionOverrides` 新增 `layout`（`FlowchartLayout`）与 `curve`（`EdgeCurve`）字段，并标记 `#[non_exhaustive]`：外部结构体字面量构造需改用 `Default::default()` 配合 builder 或字段赋值。
 - `MermaidViewProps` 从 34 个字段扩到 36 个，新增 `layout` 与 `curve`（对应 TSX `layout` / `curve`）；使用 `mermaid_view()` builder 的代码无需改动，逐字段字面量需补 `..Default::default()`。
 - 带调色板渲染默认启用 SVG 视觉润色（不透明圆角边标签药丸、流程图/状态图节点默认 `6px` 圆角、`1.5px`/`1.25px` 描边、`gantt` 柔和网格、`pie` 标题全图居中）并优化默认调色板混色权重。透明模式下边标签药丸只有填充、没有描边，避免相邻标签的药丸边框叠在一起。
-- `--layout shoal` 与 `--curve` / `--node-spacing` / `--layer-spacing` 互斥：Shoal 布局固定间距且不支持曲线，同时传入会以用法错误（退出码 `2`）报错，JSON 与 Worker 请求（无论是否 `strict`）返回 `errorCode: "layout_conflict"`。
+- `--layout shoal` 与 `--node-spacing` / `--layer-spacing` 互斥：Shoal 布局固定间距，同时传入会以用法错误（退出码 `2`）报错，JSON 与 Worker 请求（无论是否 `strict`）返回 `errorCode: "layout_conflict"`。
 - `MermaidBridge` 的导出入口（`get_svg` / `export_png_base64`）对未知的 `layout` / `curve` 名字直接返回错误，不再静默回落；`<MermaidDiagram>` / `<MermaidViewer>` 的 `layout` / `curve` 属性仍与 `theme` 一致，宽松处理（未知名字回落到 `auto` / 无曲线）。
 
 ### 关于 1.0 前的 API 稳定性
